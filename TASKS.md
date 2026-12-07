@@ -31,12 +31,12 @@ Work top to bottom. Do not start Phase 2 until Phase 1 is verified.
 - [x] Empty state
 
 ### Audience page
-- [ ] Title and a grid of cards (1 to 4 teams), fixed positions in creation order
-- [ ] Grid columns by team count (1, 2, 3 columns; 2x2 for 4)
-- [ ] Rank badge on each card; tied scores share a rank
-- [ ] Leader marker on the highest score (none when all tied)
-- [ ] Empty state
-- [ ] Plain, readable layout (styling comes later)
+- [x] Title and a grid of cards (1 to 4 teams), fixed positions in creation order
+- [x] Grid columns by team count (1, 2, 3 columns; 2x2 for 4)
+- [x] Rank badge on each card; tied scores share a rank
+- [x] Leader marker on the highest score (none when all tied)
+- [x] Empty state
+- [x] Plain, readable layout (styling comes later)
 
 ### Verification (manual)
 - [ ] Open `#/operator` and `#/display` in two tabs of the same browser
