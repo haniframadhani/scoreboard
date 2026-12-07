@@ -14,6 +14,11 @@ import {
 const AUDIENCE_WINDOW = 'quiz-scoreboard-audience'
 const PRESETS = [-10, -5, -1, +1, +5, +10]
 
+const field =
+  'rounded-lg border border-line bg-bg px-3 py-2.5 font-body text-ink focus-visible:border-blue focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue'
+const action =
+  'min-h-11 rounded-lg px-4 py-2.5 font-body font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue'
+
 function openAudience() {
   const url = `${window.location.pathname}#/display`
   // Named target: repeat clicks reuse the same window instead of opening more.
@@ -33,7 +38,7 @@ function TeamRow({
 }) {
   const [draftName, setDraftName] = useState(name)
   const [amount, setAmount] = useState('')
-  const accent = index % 2 === 0 ? 'border-l-orange' : 'border-l-blue'
+  const edge = index % 2 === 0 ? 'border-l-orange' : 'border-l-blue'
 
   function commitName() {
     if (draftName.trim() === '') setDraftName(name)
@@ -49,14 +54,14 @@ function TeamRow({
 
   return (
     <li
-      className={`flex flex-col gap-3 rounded-md border border-l-4 ${accent} border-line bg-bg p-4 shadow-sm`}
+      className={`flex flex-col gap-3 rounded-xl border border-l-[0.4rem] ${edge} border-line bg-bg p-4`}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <label className="flex flex-1 flex-col gap-1">
-          <span className="sr-only">Team name</span>
+        <label className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="font-body text-xs font-bold tracking-wide text-ink/70">Team name</span>
           <input
             aria-label="Team name"
-            className="min-w-0 flex-1 rounded-md border border-line px-3 py-2 font-body text-lg font-bold text-ink focus:outline-2 focus:outline-blue"
+            className={`${field} min-w-0 text-lg font-bold`}
             value={draftName}
             onChange={(e) => setDraftName(e.target.value)}
             onBlur={commitName}
@@ -65,15 +70,18 @@ function TeamRow({
             }}
           />
         </label>
-        <output
-          aria-label="Current score"
-          className="font-display rounded-md bg-ink px-4 py-2 text-2xl font-extrabold text-bg"
-        >
-          {score}
-        </output>
+        <div className="flex flex-col items-end gap-1">
+          <span className="font-body text-xs font-bold tracking-wide text-ink/70">Score</span>
+          <output
+            aria-label="Current score"
+            className="font-display min-w-[4.5rem] rounded-lg border border-line bg-line/40 px-4 py-1 text-right text-3xl font-extrabold tabular-nums text-blue"
+          >
+            {score}
+          </output>
+        </div>
       </div>
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {PRESETS.map((delta) => {
           const up = delta > 0
           return (
@@ -82,8 +90,10 @@ function TeamRow({
               type="button"
               aria-label={`${delta > 0 ? 'Add' : 'Subtract'} ${Math.abs(delta)}`}
               onClick={() => addScore(id, delta)}
-              className={`min-h-10 rounded-md px-3 py-2 font-body font-bold text-white focus:outline-2 focus:outline-ink ${
-                up ? 'bg-green' : 'bg-coral'
+              className={`${action} min-w-14 text-lg text-ink ${
+                up
+                  ? 'bg-green hover:bg-green/80 active:bg-green/70'
+                  : 'bg-coral hover:bg-coral/80 active:bg-coral/70'
               }`}
             >
               {delta > 0 ? `+${delta}` : delta}
@@ -94,9 +104,9 @@ function TeamRow({
         <div className="flex items-center gap-2">
           <input
             aria-label="Custom amount"
-            className="w-20 rounded-md border border-line px-2 py-2 text-right font-body text-ink focus:outline-2 focus:outline-blue"
+            className={`${field} w-24 text-right tabular-nums`}
             inputMode="numeric"
-            placeholder="custom"
+            placeholder="Amount"
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
             onKeyDown={(e) => {
@@ -106,14 +116,14 @@ function TeamRow({
           <button
             type="button"
             onClick={() => applyCustom(1)}
-            className="min-h-10 rounded-md bg-green px-3 py-2 font-body font-bold text-white focus:outline-2 focus:outline-ink"
+            className={`${action} bg-green text-ink hover:bg-green/80 active:bg-green/70`}
           >
             Add
           </button>
           <button
             type="button"
             onClick={() => applyCustom(-1)}
-            className="min-h-10 rounded-md bg-coral px-3 py-2 font-body font-bold text-white focus:outline-2 focus:outline-ink"
+            className={`${action} bg-coral text-ink hover:bg-coral/80 active:bg-coral/70`}
           >
             Subtract
           </button>
@@ -124,7 +134,7 @@ function TeamRow({
           onClick={() => {
             if (window.confirm(`Remove "${name}"?`)) removeTeam(id)
           }}
-          className="min-h-10 rounded-md border border-line px-3 py-2 font-body font-bold text-ink focus:outline-2 focus:outline-blue"
+          className={`${action} border border-line text-ink hover:bg-line/60 active:bg-line`}
         >
           Remove
         </button>
@@ -139,107 +149,121 @@ export default function Operator() {
   const atMax = teams.length >= MAX_TEAMS
 
   return (
-    <main className="flex min-h-dvh flex-col gap-6 bg-bg p-4 font-body text-ink sm:p-6">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
-        <h1 className="font-display text-3xl font-extrabold">Operator</h1>
-        <button
-          type="button"
-          onClick={openAudience}
-          className="min-h-10 rounded-md bg-blue px-4 py-2 font-body font-bold text-white focus:outline-2 focus:outline-ink"
-        >
-          Open audience page
-        </button>
-      </header>
+    <div className="flex min-h-dvh flex-col bg-bg font-body text-ink">
+      <div className="flex h-2" aria-hidden="true">
+        <span className="flex-1 bg-orange" />
+        <span className="flex-1 bg-blue" />
+      </div>
 
-      <label className="flex flex-col gap-1">
-        <span className="font-display font-bold text-blue">Show title</span>
-        <input
-          aria-label="Show title"
-          className="rounded-md border border-line px-3 py-2 font-body text-lg font-bold text-ink focus:outline-2 focus:outline-blue"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-        />
-      </label>
+      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 p-4 sm:p-6">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
+          <h1 className="font-display text-3xl font-extrabold text-orange-deep">Operator</h1>
+          <button
+            type="button"
+            onClick={openAudience}
+            className={`${action} bg-blue text-white hover:bg-blue/90 active:bg-blue/80`}
+          >
+            Open audience page
+          </button>
+        </header>
 
-      <form
-        onSubmit={(e) => {
-          e.preventDefault()
-          addTeam(newName)
-          setNewName('')
-        }}
-        className="flex flex-wrap items-end gap-3"
-      >
-        <label className="flex flex-1 flex-col gap-1">
-          <span className="font-display font-bold text-orange">Team or person name</span>
+        <label className="flex flex-col gap-1">
+          <span className="font-body text-xs font-bold tracking-wide text-ink/70">Show title</span>
           <input
-            aria-label="Team or person name"
-            className="min-w-0 flex-1 rounded-md border border-line px-3 py-2 font-body text-ink focus:outline-2 focus:outline-blue"
-            disabled={atMax}
-            placeholder={atMax ? `Maximum of ${MAX_TEAMS} teams reached` : 'Add a team'}
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
+            aria-label="Show title"
+            className={`${field} text-lg font-bold`}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
           />
         </label>
-        <button
-          type="submit"
-          disabled={atMax}
-          className="min-h-10 rounded-md bg-orange px-4 py-2 font-body font-bold text-white focus:outline-2 focus:outline-ink disabled:cursor-not-allowed disabled:opacity-40"
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            addTeam(newName)
+            setNewName('')
+          }}
+          className="flex flex-col gap-2 rounded-xl border border-line bg-line/30 p-3"
         >
-          Add team
-        </button>
-        {atMax ? (
-          <p className="basis-full font-body text-sm font-bold text-ink">
-            Maximum of {MAX_TEAMS} teams reached
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+            <label className="flex min-w-0 flex-1 flex-col gap-1">
+              <span className="font-body text-xs font-bold tracking-wide text-ink/70">
+                Team or person name
+              </span>
+              <input
+                aria-label="Team or person name"
+                className={field}
+                disabled={atMax}
+                placeholder="e.g. The Blue Barracudas"
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+              />
+            </label>
+            <button
+              type="submit"
+              disabled={atMax}
+              className={`${action} bg-orange text-ink hover:bg-orange/90 active:bg-orange/80 disabled:bg-line disabled:text-ink/50`}
+            >
+              Add team
+            </button>
+          </div>
+          {atMax ? (
+            <p className="font-body text-sm font-bold text-orange-deep">
+              Maximum of {MAX_TEAMS} teams reached
+            </p>
+          ) : null}
+        </form>
+
+        {teams.length === 0 ? (
+          <p className="rounded-xl border-2 border-dashed border-line p-8 text-center font-body text-ink">
+            No teams yet. Add the first team above.
           </p>
+        ) : (
+          <ul className="flex flex-col gap-3">
+            {teams.map((team, index) => (
+              <TeamRow
+                key={team.id}
+                id={team.id}
+                index={index}
+                name={team.name}
+                score={team.score}
+              />
+            ))}
+          </ul>
+        )}
+
+        {teams.length > 0 ? (
+          <footer className="flex flex-wrap gap-3 border-t border-line pt-4">
+            <button
+              type="button"
+              onClick={() => {
+                if (window.confirm('Reset all scores to 0?')) resetScores()
+              }}
+              className={`${action} border border-line text-ink hover:bg-line/60 active:bg-line`}
+            >
+              Reset scores
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (window.confirm('Remove all teams?')) clearAll()
+              }}
+              className={`${action} bg-coral text-ink hover:bg-coral/80 active:bg-coral/70`}
+            >
+              Clear all teams
+            </button>
+          </footer>
         ) : null}
-      </form>
 
-      {teams.length === 0 ? (
-        <p className="rounded-md border border-dashed border-line p-8 text-center font-body text-ink">
-          No teams yet. Add the first team above.
+        <p className="mt-auto pt-6 font-body text-sm">
+          <a
+            className="rounded font-bold text-blue underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
+            href="#/"
+          >
+            Back
+          </a>
         </p>
-      ) : (
-        <ul className="flex flex-col gap-3">
-          {teams.map((team, index) => (
-            <TeamRow
-              key={team.id}
-              id={team.id}
-              index={index}
-              name={team.name}
-              score={team.score}
-            />
-          ))}
-        </ul>
-      )}
-
-      {teams.length > 0 ? (
-        <footer className="flex flex-wrap gap-3 border-t border-line pt-4">
-          <button
-            type="button"
-            onClick={() => {
-              if (window.confirm('Reset all scores to 0?')) resetScores()
-            }}
-            className="min-h-10 rounded-md border border-line px-4 py-2 font-body font-bold text-ink focus:outline-2 focus:outline-blue"
-          >
-            Reset scores
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              if (window.confirm('Remove all teams?')) clearAll()
-            }}
-            className="min-h-10 rounded-md bg-coral px-4 py-2 font-body font-bold text-white focus:outline-2 focus:outline-ink"
-          >
-            Clear all teams
-          </button>
-        </footer>
-      ) : null}
-
-      <p className="font-body text-sm text-ink/60">
-        <a className="font-bold text-blue" href="#/">
-          Back
-        </a>
-      </p>
-    </main>
+      </main>
+    </div>
   )
 }

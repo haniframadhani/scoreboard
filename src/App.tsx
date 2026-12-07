@@ -7,15 +7,40 @@ const subscribeHash = (onChange: () => void) => {
   return () => window.removeEventListener('hashchange', onChange)
 }
 
-const page = 'flex min-h-dvh flex-col items-center justify-center gap-4 p-8 text-center'
+const CONFETTI = ['bg-yellow', 'bg-pink', 'bg-green', 'bg-purple', 'bg-cyan', 'bg-coral', 'bg-orange', 'bg-blue']
+
+const link =
+  'flex min-h-14 w-full items-center justify-between gap-3 rounded-xl border border-line bg-bg px-5 py-4 font-display text-xl font-extrabold text-blue hover:border-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue'
 
 function Home() {
   return (
-    <main className={page}>
-      <h1 className="font-display text-4xl font-extrabold">Quiz Show Scoreboard</h1>
-      <nav className="flex flex-col gap-3">
-        <a className="font-bold text-blue" href="#/operator">Operator page</a>
-        <a className="font-bold text-blue" href="#/display">Audience page</a>
+    <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col justify-center gap-8 p-5 font-body text-ink">
+      <div className="flex gap-[1vmin]" aria-hidden="true">
+        {CONFETTI.map((color) => (
+          <span key={color} className={`h-2 flex-1 rounded-full ${color}`} />
+        ))}
+      </div>
+      <div className="flex flex-col gap-2">
+        <h1 className="font-display text-4xl font-extrabold text-blue">
+          Quiz Show Scoreboard
+        </h1>
+        <p className="font-body text-lg text-ink/80">
+          Pick a window. The host runs the show, the audience watches the big screen.
+        </p>
+      </div>
+      <nav className="flex flex-col gap-3" aria-label="Pages">
+        <a className={link} href="#/operator">
+          <span>Open operator page</span>
+          <span aria-hidden="true" className="text-orange-deep">
+            Host
+          </span>
+        </a>
+        <a className={link} href="#/display">
+          <span>Open audience page</span>
+          <span aria-hidden="true" className="text-orange-deep">
+            Big screen
+          </span>
+        </a>
       </nav>
     </main>
   )

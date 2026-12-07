@@ -3,6 +3,7 @@
 /* Design tokens from DESIGN.md. Utilities: bg-orange, text-ink, font-display, ... */
 @theme {
   --color-orange: #f47920;
+  --color-orange-deep: #b8560f; /* text-safe orange, see contrast note in DESIGN.md */
   --color-blue: #1268b3;
   --color-bg: #ffffff;
   --color-ink: #1b2430;
@@ -16,4 +17,61 @@
 
   --font-display: "Baloo 2", ui-sans-serif, system-ui, sans-serif;
   --font-body: "Nunito", ui-sans-serif, system-ui, sans-serif;
+
+  /* Score feedback: green pop up, coral shake down. Both hold still under
+     prefers-reduced-motion via the motion-reduce variant on the card. */
+  --animate-score-up: score-up 900ms ease-out;
+  --animate-score-down: score-down 500ms ease-in-out;
+
+  @keyframes score-up {
+    0% {
+      background-color: color-mix(in srgb, var(--color-green) 45%, white);
+      transform: scale(1.04);
+    }
+    55% {
+      background-color: color-mix(in srgb, var(--color-green) 24%, white);
+      transform: scale(1.01);
+    }
+    100% {
+      background-color: transparent;
+      transform: scale(1);
+    }
+  }
+
+  @keyframes score-down {
+    0%,
+    100% {
+      background-color: transparent;
+      transform: translateX(0);
+    }
+    15% {
+      background-color: color-mix(in srgb, var(--color-coral) 35%, white);
+      transform: translateX(-0.6rem);
+    }
+    45% {
+      transform: translateX(0.5rem);
+    }
+    75% {
+      transform: translateX(-0.25rem);
+    }
+  }
+}
+
+/* R-39: a pointer cursor on live controls, not-allowed on disabled ones. */
+@layer base {
+  a[href],
+  button:enabled,
+  summary,
+  select:enabled,
+  label[for],
+  input[type="checkbox"]:enabled,
+  input[type="radio"]:enabled {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  select:disabled,
+  input:disabled {
+    cursor: not-allowed;
+  }
 }

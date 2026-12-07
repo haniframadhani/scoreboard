@@ -2,7 +2,7 @@
 
 A scoreboard for a live quiz show that runs on one laptop with no server. The host changes scores on an operator page, the audience watches a read-only grid on a projector or screen share, and both windows stay in sync inside the same browser.
 
-> **Status: scaffold cleaned, routing and fonts in place.** The project setup, hooks, tooling and docs are ready. Hash routing (`#/`, `#/operator`, `#/display`) works and the fonts are bundled locally. The store and both pages described below are the planned behaviour. The store and pages in [`TASKS.md`](TASKS.md) are the next step.
+> **Status: Phases 1 and 2 done.** Store, sync, operator page and audience page work, and the Phase 2 styling from [`DESIGN.md`](DESIGN.md) is in. The one open Phase 2 item is the rehearsal on the real projector or monitor setup, which needs the show hardware.
 
 ## Contents
 
@@ -32,7 +32,7 @@ Two pages, one state.
 | Operator | `#/operator` | Edit the show title, add and rename up to 4 teams or people, change scores, remove a team, reset scores, clear everything. Opens the audience window. |
 | Audience | `#/display` | Big read-only grid of score cards with ranks and a leader marker. No buttons, inputs or links. |
 
-**Operator page (planned behaviour)**
+**Operator page**
 
 - Show title input.
 - Add a team by name, Enter submits, empty names ignored.
@@ -43,7 +43,7 @@ Two pages, one state.
 - "Open audience page" opens the audience window with `window.open` and a fixed window name, so clicking it again reuses that window instead of opening another.
 - Empty state tells the host to add the first team.
 
-**Audience page (planned behaviour)**
+**Audience page**
 
 - Title plus a grid of score cards, one per team, maximum 4.
 - Grid shape by team count: 1 team gets one large centered card, 2 get two columns, 3 get three columns, 4 get a 2x2 grid. A narrow portrait screen stacks them in one column.
@@ -160,8 +160,8 @@ These are by design for the intended setup, not bugs.
 │   ├── App.tsx             # hash routing (#/, #/operator, #/display)
 │   ├── styles.css          # Tailwind entry: @theme tokens (palette + fonts)
 │   └── pages/
-│       ├── Operator.tsx    # operator page (placeholder, Phase 1)
-│       └── Display.tsx     # audience page (placeholder, Phase 1)
+│       ├── Operator.tsx    # operator page
+│       └── Display.tsx     # audience page
 ├── public/                 # favicon.svg
 ├── scripts/
 │   ├── store-check.mjs      # assert-based self-check for src/store.ts
@@ -241,10 +241,11 @@ node scripts/commit-msg.mjs /tmp/msg.txt   # exit 0 when valid
 Styling is Tailwind CSS utility classes, with no plain CSS, no CSS modules and no UI kit. UI component libraries (shadcn/ui, Material UI, React Bits, etc.) are allowed on top of Tailwind when a component is genuinely needed. Tokens live in the `@theme` block in `src/styles.css` and come from [`DESIGN.md`](DESIGN.md). Tailwind CSS 4.3.5 is installed with `@tailwindcss/vite`:
 
 - Primary orange `#f47920` and primary blue `#1268b3`, with equal weight.
+- Orange text uses the darker `#b8560f` because orange on white is only 2.76:1. Orange fills carry ink text, not white.
 - White background `#ffffff`, ink `#1b2430`, border `#e6e9ee`.
 - Accents in small doses: yellow `#ffcc00`, pink `#e6007e`, green `#00b894`, purple `#8e44ad`, coral `#ff5e5b`, cyan `#00c2e0`.
 - Four teams get four accent colours, one each, fixed by creation order.
-- Text contrast is checked against WCAG AA. White on orange or blue is only for large or bold text.
+- Text contrast is checked against WCAG AA. White on blue, purple and pink passes; white on orange, green, yellow and cyan does not, so those fills use ink.
 - Fonts ship inside the repo as `@fontsource/baloo-2` and `@fontsource/nunito`, loaded from `node_modules` and bundled into `dist/assets` by Vite at build time. The CSS stacks end with a system font fallback. Nothing is fetched from a font CDN.
 
 Runtime dependencies are `react`, `react-dom`, `@fontsource/baloo-2`, `@fontsource/nunito`, and (once installed) `tailwindcss`. Everything else is dev tooling.
@@ -320,8 +321,8 @@ Never install Python packages globally. Run the pixel scripts with `.venv/bin/py
 
 Work runs in the order set by [`TASKS.md`](TASKS.md):
 
-1. **Phase 1:** project setup, store and sync, operator page, audience page, manual verification. This is the current phase.
-2. **Phase 2:** styling and show feel from [`DESIGN.md`](DESIGN.md), including the score animations, fullscreen, cursor hiding, wake lock and display checks at 1080p and 4K.
+1. **Phase 1:** project setup, store and sync, operator page, audience page, manual verification. Done.
+2. **Phase 2:** styling and show feel from [`DESIGN.md`](DESIGN.md), including the score animations, fullscreen, cursor hiding, wake lock and display checks at 1080p and 4K. Done except the rehearsal on the real projector or monitor.
 3. **Phase 3:** optional extras such as rank sorting, undo, confetti on a leader change, JSON export and import, operator keyboard shortcuts.
 
 ## License

@@ -7,6 +7,7 @@ A cheerful TV game show: bright, friendly, energetic, but clean. The white backg
 | Token | Hex | Use |
 |---|---|---|
 | `--orange` | `#f47920` | Primary A |
+| `--orange-deep` | `#b8560f` | Primary A as text (4.80:1 on white) |
 | `--blue` | `#1268b3` | Primary B |
 | `--bg` | `#ffffff` | Page background |
 | `--ink` | `#1b2430` | Body text |
@@ -20,8 +21,9 @@ A cheerful TV game show: bright, friendly, energetic, but clean. The white backg
 
 Rules:
 - Orange and blue have equal weight. Alternate them (card edges, headings, buttons) rather than letting one dominate.
+- Orange on white is 2.76:1, so orange text uses `--orange-deep` (4.80:1). Orange stays for borders, top bars and fills, where it carries no text on white.
 - Accents are tertiary: rank badges, a confetti strip, feedback flashes, small decorations. Never large surfaces.
-- Keep text contrast readable. Use white text on orange/blue only at large or bold sizes; check contrast.
+- Keep text contrast readable. White text on orange or green fails AA at any size; those fills use ink text. White is only used on blue, purple and pink fills, which pass.
 - Each team keeps the same accent color for its badge (based on creation order), even when its rank changes. Four teams means four accent colors, one each.
 
 Implementation note: styling is Tailwind CSS (see [`PLANNING.md`](PLANNING.md)); no plain CSS. The tokens above live in one `@theme` block in `src/styles.css`, so utilities like `bg-orange` and `font-display` map to these exact values. This file stays the single source of truth: change a hex here and in the `@theme` block, never inline in a component. A UI library (shadcn/ui, Material UI, etc.) may be used on top, but its theming must point back at these tokens.

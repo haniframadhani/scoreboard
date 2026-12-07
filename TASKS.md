@@ -53,19 +53,21 @@ Work top to bottom. Do not start Phase 2 until Phase 1 is verified.
 
 ## Phase 2: Styling and show feel
 Follow `design.md`.
-- [ ] CSS variables for palette and fonts
-- [ ] Operator page styling (orange and blue balanced)
-- [ ] Audience page: large score cards, leader emphasis, colorful rank badges
-- [ ] Score up/down highlight animation; respect `prefers-reduced-motion`
-- [ ] Accent confetti strip or similar party detail
-- [ ] Audience page: `F` key / double-click toggles fullscreen
-- [ ] Audience page: hide cursor after about 2 seconds idle
-- [ ] Audience page: keep screen awake (Wake Lock, fail silently)
-- [ ] Check 16:9, 16:10 and 4:3 with no scrolling
+- [x] CSS variables for palette and fonts
+- [x] Operator page styling (orange and blue balanced)
+- [x] Audience page: large score cards, leader emphasis, colorful rank badges
+- [x] Score up/down highlight animation; respect `prefers-reduced-motion`
+- [x] Accent confetti strip or similar party detail
+- [x] Audience page: `F` key / double-click toggles fullscreen
+- [x] Audience page: hide cursor after about 2 seconds idle
+- [x] Audience page: keep screen awake (Wake Lock, fail silently)
+- [x] Check 16:9, 16:10 and 4:3 with no scrolling
 - [ ] Rehearsal on the real setup: audience window on the second monitor or projector, and once through a screen share
-- [ ] Responsive check: phone for operator, 1080p and 4K for audience (grid fits without scrolling)
-- [ ] Visible keyboard focus on all operator controls
-- [ ] Contrast check for text on orange, blue and accent colors
+  - Not run: needs the show laptop and its projector or monitor. Do it before the first real show.
+- [x] Responsive check: phone for operator, 1080p and 4K for audience (grid fits without scrolling)
+- [x] Visible keyboard focus on all operator controls
+- [x] Contrast check for text on orange, blue and accent colors
+  - Done in Playwright: palette and fonts live in `@theme`; operator styled; audience cards, leader and badges styled; `score-up`/`score-down` fire and turn off under `prefers-reduced-motion: reduce`; confetti strip present; `F` and double click toggle fullscreen; cursor hides after 2.4 s idle; `navigator.wakeLock` exists and is feature-detected. No scrolling at 1920×1080, 1680×1050, 1024×768, 1366×768 and 3840×2160; operator has no horizontal overflow at 390×844 with 44 px buttons. Every operator control shows a 2 px solid blue focus outline. Contrast checked with `antislop-human/contrast-check.mjs`: ink on orange 5.67, ink on green 6.17, ink on coral 5.22, white on blue 5.74, white on purple 5.87, white on pink 4.50, ink on yellow 10.35, ink on cyan 7.30, `orange-deep` on white 4.80.
 
 ## Phase 3: Optional extras
 - [ ] Option to sort the grid by rank, with animated card movement
