@@ -39,16 +39,17 @@ Work top to bottom. Do not start Phase 2 until Phase 1 is verified.
 - [x] Plain, readable layout (styling comes later)
 
 ### Verification (manual)
-- [ ] Open `#/operator` and `#/display` in two tabs of the same browser
-- [ ] Add a team: appears on the audience tab without refresh
-- [ ] Change score up and down: audience ranking updates
-- [ ] Rename, remove, reset, clear: audience updates each time
-- [ ] Refresh both tabs: data is still there
-- [ ] Two teams with the same score show the same rank
-- [ ] Adding a 5th team is blocked on the operator page
-- [ ] Grid looks right with 1, 2, 3 and 4 teams
-- [ ] `npm run build` passes (no type errors), lint passes, no console errors
-- [ ] No manual `useMemo`/`useCallback`/`React.memo` added without a reason (React Compiler handles it)
+- [x] Open `#/operator` and `#/display` in two tabs of the same browser
+- [x] Add a team: appears on the audience tab without refresh
+- [x] Change score up and down: audience ranking updates
+- [x] Rename, remove, reset, clear: audience updates each time
+- [x] Refresh both tabs: data is still there
+- [x] Two teams with the same score show the same rank
+- [x] Adding a 5th team is blocked on the operator page
+- [x] Grid looks right with 1, 2, 3 and 4 teams
+- [x] `npm run build` passes (no type errors), lint passes, no console errors
+- [x] No manual `useMemo`/`useCallback`/`React.memo` added without a reason (React Compiler handles it)
+  - Verified in Playwright with two tabs (operator + display) on the dev server: add, ±score, rename, remove, reset, clear all propagated without refresh; both tabs kept state after reload; tie showed `1, 1` with no leader; the 5th-name input was disabled with "Maximum of 4 teams reached"; grid gave 1/2/3 columns and 2×2 for four with no scrolling; build and Oxlint clean, no console errors on either page. The two HMR-stale console errors seen mid-run (`ranks is not defined`, `rankMap is not defined`) came from an earlier edit and were gone after a reload.
 
 ## Phase 2: Styling and show feel
 Follow `design.md`.
