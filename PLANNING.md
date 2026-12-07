@@ -1,0 +1,102 @@
+# PLANNING.md
+
+## Goal
+Let a quiz host manage teams and scores on one page while the audience watches a lively, live-updating scoreboard on another page (for example on a projector).
+
+## Usage context (local only)
+- The app is never hosted or deployed. It runs on one computer and needs no internet during the show.
+- The operator uses one browser window on that computer.
+- The audience page is opened in a second window of the same browser and either (a) moved to a second monitor or projector facing the stage, or (b) screen-shared (Zoom, Meet, OBS) from that computer.
+- Run it for the show with a production build served locally (`npm run build`, then `npm run preview`), or the dev server. Pin the port in the Vite config with `strictPort` so the URL never changes. Document the exact URL in the README.
+- Fonts and all assets are bundled in the repo (for example font files or `@fontsource` packages, with a system-font fallback stack). No requests to external hosts.
+
+## Constraints
+- Frontend only. React.
+- Maximum 4 teams/people per show. Define `MAX_TEAMS = 4` once in the store module and use it everywhere.
+- Stack is fixed (scaffolded with `create-vite`): React + TypeScript with React Compiler, Oxlint, Vite DevTools. See "Stack" below.
+- Real-time sync between the operator page and the audience page with no server.
+- Primary colors `#f47920` and `#1268b3` are equal. Background `#fff`. Colorful party accents. See `design.md`.
+
+## Stack
+- Vite + React, TypeScript variant, React Compiler enabled.
+- Oxlint for linting.
+- Vite DevTools for debugging in development only.
+- Source files use `.ts` and `.tsx`.
+- No router, UI kit, CSS framework or state library. Styling is plain CSS with CSS variables.
+- Suggested structure: `src/store.ts`, `src/App.tsx` (hash routing), `src/pages/Operator.tsx`, `src/pages/Display.tsx`, `src/styles.css`.
+
+## Sync approach
+Store the whole state as JSON in `localStorage` under one key (for example `quiz-scoreboard:v1`).
+- Every state change writes to `localStorage` and also posts a message on a `BroadcastChannel` with the same name.
+- Every page listens to the `storage` event and to the channel message, then re-reads the state and re-renders.
+- On load, each page reads the saved state, so a refresh keeps the scores.
+
+Known limits (state these in the README):
+- Works between windows of the same browser profile on the same computer. That is exactly the intended setup, so this is not a problem for this project.
+- Both windows must use the exact same origin. `http://localhost:4173` and `http://127.0.0.1:4173` are different origins and will NOT sync. Always open the audience page from the operator page's "Open audience page" button, which keeps the origin identical.
+- Use normal windows of one browser profile. Avoid mixing a normal window with a private/incognito window, or two different browsers.
+- Does not work across different devices. Not needed: other people watch through the projector or screen share, not their own devices.
+- Two operator tabs editing at once: last write wins. Use one operator tab.
+- Clearing browser site data erases the scores.
+
+Non-goals: hosting, accounts, a backend, and syncing across devices.
+
+## Routes
+Use hash routing, implemented by hand (no router library):
+- `#/` : simple home page with two links (operator, audience)
+- `#/operator` : operator page
+- `#/display` : audience page
+
+## Data model
+```ts
+export type Team = { id: string; name: string; score: number } // score is an integer, may be negative
+export type State = { title: string; teams: Team[] }            // title default: "Quiz Show"
+```
+New teams start at score 0 and are appended to the end of `teams`. The stored order is never changed by ranking. Rank is computed from a sorted copy and shown as a badge on each card.
+
+## Store interface (single module)
+Actions: `setTitle(title)`, `addTeam(name)` (ignore empty/whitespace names and ignore the call when `MAX_TEAMS` is already reached), `removeTeam(id)`, `renameTeam(id, name)`, `addScore(id, delta)`, `resetScores()`, `clearAll()`.
+Hook: `useScoreboard()` returns the current state and re-renders on any change, local or from another tab. Use `useSyncExternalStore`.
+Handle corrupted, missing or wrongly shaped saved JSON by falling back to the default state (use a type guard, since `JSON.parse` returns untyped data).
+`useSyncExternalStore` snapshots must be stable: return the same object reference until the state actually changes, otherwise React re-renders in a loop.
+Use `crypto.randomUUID()` for team ids.
+
+## Operator page requirements
+- Edit show title.
+- Add a team/person by name (Enter key submits). When 4 teams exist, disable the form and show "Maximum of 4 teams reached".
+- Per team: editable name, current score, quick buttons -10, -5, -1, +1, +5, +10, a custom amount input with Add and Subtract, and Remove.
+- Footer: Reset scores, Clear all teams.
+- Button to open the audience page in a separate window using `window.open` with a fixed window name, so clicking it again reuses the same window instead of opening more.
+- Empty state telling the host to add the first team.
+- Usable on a laptop and on a phone.
+
+## Audience page requirements
+- Show the title and a grid of score cards, one card per team (max 4). Not a list.
+- Card positions stay fixed (creation order) so teams keep the same spot and color during the show. Rank is shown as a badge on each card.
+- Grid by team count: 1 team = one large centered card, 2 = two columns, 3 = three columns, 4 = 2x2. On a narrow portrait screen, stack in one column.
+- The card(s) with the highest score are marked as leader (accent border, crown or "1" badge, larger score). If all scores are tied, including all 0, mark none as leader.
+- Teams with equal scores share the same rank number (1, 1, 3).
+- Large type, high contrast, no controls. The whole grid fits one screen without scrolling.
+- Brief highlight when a team's score goes up and a different one when it goes down, so the audience notices changes.
+- Empty state: "Waiting for the teams..."
+- Handles long names (wrap, do not overflow).
+- Fullscreen: pressing `F` (or double-clicking the page) toggles fullscreen. No visible fullscreen button.
+- Hide the mouse cursor after about 2 seconds without movement.
+- Keep the screen awake while the page is open (Screen Wake Lock API where supported, ignore silently where not).
+- Designed for 16:9 first; must still fit without scrolling on 16:10 and 4:3.
+
+## Milestones
+1. Project setup, store, sync, routing.
+2. Operator page fully working.
+3. Audience page fully working (card grid).
+4. Styling and show feel per `design.md`.
+5. Optional extras from `tasks.md`.
+
+## Decisions log
+(Agents: add entries here, newest last.)
+
+- 2026-12-07: The docs keep their uppercase names (`PLANNING.md`, `TASKS.md`, `DESIGN.md`), so `opencode.json` lists them that way in `instructions` and `AGENTS.md` links to them in uppercase. An earlier entry here said they were renamed to lowercase; that was reverted, and the names above are the current ones.
+- 2026-12-07: Tooling uses JavaScript Playwright only (the Playwright MCP, plus `npx playwright` for scripts). Python Playwright is not installed and is not needed. The Playwright MCP is started through `scripts/playwright-mcp.sh`, which points it at the Chromium build from `npx playwright install chromium`, because the MCP defaults to the Google Chrome channel and stable Chrome is not installed on this machine. A distrobox container with Playwright is the fallback if a browser cannot start.
+- 2026-12-07: All seven `antislop` skills are installed project-level under `.opencode/skills/`. `antislop-human` was ported from Python to Node.js (`contrast-check.mjs`, `contrast-mcp.mjs`), verified byte-identical to the original on sample pairs and on `--selftest`. `antislop-pixel` cannot be ported easily (3,500 lines using Pillow, numpy, scipy and Playwright), so it keeps Python and its dependencies live in a repo venv at `.venv/` (gitignored), run as `.venv/bin/python`. No Python package is installed globally. The venv exists only for that skill; the app and its tests stay JavaScript.
+- 2026-12-07: Added Husky 9 as a dev dependency (requested) to gate commits on the existing definition of done. The repo had no `.git` directory, so it was initialized with `git init -b main`; no commit was made. `.husky/pre-commit` runs `npm run lint` then `npm run build` under `set -e`, so a failure blocks the commit. `prepare: husky` keeps the hook installed after `npm install` / `bun install`. Runtime dependencies are unchanged.
+- 2026-12-07: Commit messages follow Conventional Commits 1.0.0 (requested). Enforced by a second Husky hook, `.husky/commit-msg`, so it runs after `pre-commit` and blocks the commit before it is written. Validation is a zero-dependency Node script (`scripts/commit-msg.mjs`) instead of `commitlint` + `@commitlint/config-conventional`, to keep the dependency list minimal. It checks the header shape `<type>[(scope)][!]: <description>`, exactly one space after the colon, a non-empty description and scope, the blank line before the body, and an uppercase `BREAKING CHANGE:` / `BREAKING-CHANGE:` footer token; it warns (does not block) on an uppercase type and on a header over 100 characters. Git's generated `Merge ...` and `Revert "..."` messages pass unchanged. Verified with 10 valid and 11 invalid fixtures, and with a real `git commit` whose message was rejected: the commit was not created.

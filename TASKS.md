@@ -1,0 +1,71 @@
+# TASKS.md
+
+Work top to bottom. Do not start Phase 2 until Phase 1 is verified.
+
+## Phase 1: Make it work (priority)
+### Setup
+- [x] Confirm the scaffold runs (`npm install`, dev server starts, Vite DevTools opens) and the lint script runs
+- [ ] Remove the template demo content (default counter, logos, demo CSS)
+- [x] Write `README.md` (how to run, how to lint, sync limits from `planning.md`)
+- [ ] Hash routing for `#/`, `#/operator`, `#/display`
+- [ ] Pin the dev and preview ports in the Vite config (`strictPort`) and write the exact URLs in the README
+- [ ] Bundle fonts locally (no external font or CDN requests); confirm the app works with the network disabled
+
+### Store and sync
+- [ ] `src/store.ts` with the typed state, actions and `useScoreboard()` hook from `planning.md`
+- [ ] Persist to `localStorage`; load on start; type guard with safe fallback on bad JSON
+- [ ] Sync through `storage` event and `BroadcastChannel`
+
+### Operator page
+- [ ] Show title input
+- [ ] Add team form (Enter to submit, ignore empty names)
+- [ ] Enforce `MAX_TEAMS = 4` in the store and disable the form with a message at 4 teams
+- [ ] Team row: editable name, score, preset buttons (-10, -5, -1, +1, +5, +10)
+- [ ] Custom amount with Add and Subtract
+- [ ] Remove team with confirmation
+- [ ] Reset scores and Clear all teams with confirmation
+- [ ] Button to open the audience page in a named separate window (`window.open`, reused on repeat clicks)
+- [ ] Empty state
+
+### Audience page
+- [ ] Title and a grid of cards (1 to 4 teams), fixed positions in creation order
+- [ ] Grid columns by team count (1, 2, 3 columns; 2x2 for 4)
+- [ ] Rank badge on each card; tied scores share a rank
+- [ ] Leader marker on the highest score (none when all tied)
+- [ ] Empty state
+- [ ] Plain, readable layout (styling comes later)
+
+### Verification (manual)
+- [ ] Open `#/operator` and `#/display` in two tabs of the same browser
+- [ ] Add a team: appears on the audience tab without refresh
+- [ ] Change score up and down: audience ranking updates
+- [ ] Rename, remove, reset, clear: audience updates each time
+- [ ] Refresh both tabs: data is still there
+- [ ] Two teams with the same score show the same rank
+- [ ] Adding a 5th team is blocked on the operator page
+- [ ] Grid looks right with 1, 2, 3 and 4 teams
+- [ ] `npm run build` passes (no type errors), lint passes, no console errors
+- [ ] No manual `useMemo`/`useCallback`/`React.memo` added without a reason (React Compiler handles it)
+
+## Phase 2: Styling and show feel
+Follow `design.md`.
+- [ ] CSS variables for palette and fonts
+- [ ] Operator page styling (orange and blue balanced)
+- [ ] Audience page: large score cards, leader emphasis, colorful rank badges
+- [ ] Score up/down highlight animation; respect `prefers-reduced-motion`
+- [ ] Accent confetti strip or similar party detail
+- [ ] Audience page: `F` key / double-click toggles fullscreen
+- [ ] Audience page: hide cursor after about 2 seconds idle
+- [ ] Audience page: keep screen awake (Wake Lock, fail silently)
+- [ ] Check 16:9, 16:10 and 4:3 with no scrolling
+- [ ] Rehearsal on the real setup: audience window on the second monitor or projector, and once through a screen share
+- [ ] Responsive check: phone for operator, 1080p and 4K for audience (grid fits without scrolling)
+- [ ] Visible keyboard focus on all operator controls
+- [ ] Contrast check for text on orange, blue and accent colors
+
+## Phase 3: Optional extras
+- [ ] Option to sort the grid by rank, with animated card movement
+- [ ] Undo last score change
+- [ ] Confetti burst or sound when the leader changes
+- [ ] Export and import scores as JSON
+- [ ] Keyboard shortcuts for the operator
