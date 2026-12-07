@@ -146,6 +146,7 @@ These are by design for the intended setup, not bugs.
 | `npm run build` | `tsc -b && vite build` | Type check, then build to `dist/` |
 | `npm run lint` | `oxlint` | Lint the whole project, including `scripts/*.mjs` |
 | `npm run preview` | `vite preview` | Serve the built `dist/` locally |
+| `node scripts/store-check.mjs` | — | Assert-based self-check for the store (persistence, type guard, actions, sync) |
 | `npm run prepare` | `husky` | Install the git hooks; runs automatically after `npm install` / `bun install` |
 
 ## Project layout
@@ -155,6 +156,7 @@ These are by design for the intended setup, not bugs.
 ├── index.html              # Vite entry, mounts src/main.tsx
 ├── src/
 │   ├── main.tsx            # React root, imports bundled fonts + styles.css
+│   ├── store.ts            # state, actions, useScoreboard() hook
 │   ├── App.tsx             # hash routing (#/, #/operator, #/display)
 │   ├── styles.css          # Tailwind entry: @theme tokens (palette + fonts)
 │   └── pages/
@@ -162,6 +164,7 @@ These are by design for the intended setup, not bugs.
 │       └── Display.tsx     # audience page (placeholder, Phase 1)
 ├── public/                 # favicon.svg
 ├── scripts/
+│   ├── store-check.mjs      # assert-based self-check for src/store.ts
 │   ├── chrome-path.sh      # finds a usable Chromium/Chrome
 │   ├── playwright-mcp.sh   # starts the Playwright MCP with that browser
 │   ├── chrome-devtools-mcp.sh
@@ -181,7 +184,7 @@ These are by design for the intended setup, not bugs.
 └── CLAUDE.md               # imports AGENTS.md
 ```
 
-The planned modules are `src/store.ts`, `src/pages/Operator.tsx`, `src/pages/Display.tsx` and `src/styles.css`, as described in [`PLANNING.md`](PLANNING.md).
+The store lives in `src/store.ts`, as described in [`PLANNING.md`](PLANNING.md). Run `node scripts/store-check.mjs` to verify it after any change.
 
 ## Documentation map
 

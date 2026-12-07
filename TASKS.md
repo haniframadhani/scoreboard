@@ -14,9 +14,10 @@ Work top to bottom. Do not start Phase 2 until Phase 1 is verified.
   - Tailwind CSS 4.3.5 installed as a dev dependency with `@tailwindcss/vite`, registered in `vite.config.ts`, tokens in the `@theme` block, placeholder plain-CSS rules replaced by utility classes. Verified in the production build: correct fonts, zero external requests, no console errors.
 
 ### Store and sync
-- [ ] `src/store.ts` with the typed state, actions and `useScoreboard()` hook from `planning.md`
-- [ ] Persist to `localStorage`; load on start; type guard with safe fallback on bad JSON
-- [ ] Sync through `storage` event and `BroadcastChannel`
+- [x] `src/store.ts` with the typed state, actions and `useScoreboard()` hook from `planning.md`
+- [x] Persist to `localStorage`; load on start; type guard with safe fallback on bad JSON
+- [x] Sync through `storage` event and `BroadcastChannel`
+  - Covered by `scripts/store-check.mjs` (`node scripts/store-check.mjs`): corrupt JSON, type guard, snapshot stability, `MAX_TEAMS`, integer scores, and a `storage`-event update. The `BroadcastChannel` path was checked in the browser with two tabs of the dev server.
 
 ### Operator page
 - [ ] Show title input
