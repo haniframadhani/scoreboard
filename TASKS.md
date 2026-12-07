@@ -20,15 +20,15 @@ Work top to bottom. Do not start Phase 2 until Phase 1 is verified.
   - Covered by `scripts/store-check.mjs` (`node scripts/store-check.mjs`): corrupt JSON, type guard, snapshot stability, `MAX_TEAMS`, integer scores, and a `storage`-event update. The `BroadcastChannel` path was checked in the browser with two tabs of the dev server.
 
 ### Operator page
-- [ ] Show title input
-- [ ] Add team form (Enter to submit, ignore empty names)
-- [ ] Enforce `MAX_TEAMS = 4` in the store and disable the form with a message at 4 teams
-- [ ] Team row: editable name, score, preset buttons (-10, -5, -1, +1, +5, +10)
-- [ ] Custom amount with Add and Subtract
-- [ ] Remove team with confirmation
-- [ ] Reset scores and Clear all teams with confirmation
-- [ ] Button to open the audience page in a named separate window (`window.open`, reused on repeat clicks)
-- [ ] Empty state
+- [x] Show title input
+- [x] Add team form (Enter to submit, ignore empty names)
+- [x] Enforce `MAX_TEAMS = 4` in the store and disable the form with a message at 4 teams
+- [x] Team row: editable name, score, preset buttons (-10, -5, -1, +1, +5, +10)
+- [x] Custom amount with Add and Subtract
+- [x] Remove team with confirmation
+- [x] Reset scores and Clear all teams with confirmation
+- [x] Button to open the audience page in a named separate window (`window.open`, reused on repeat clicks)
+- [x] Empty state
 
 ### Audience page
 - [ ] Title and a grid of cards (1 to 4 teams), fixed positions in creation order
