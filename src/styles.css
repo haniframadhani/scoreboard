@@ -1,0 +1,59 @@
+:root {
+  /* Placeholder only. Tailwind is not installed yet; this file becomes the
+     Tailwind entry (@import "tailwindcss" + @theme) and these rules are dropped. */
+  --orange: #f47920;
+  --blue: #1268b3;
+  --bg: #ffffff;
+  --ink: #1b2430;
+  --line: #e6e9ee;
+
+  --font-display: 'Baloo 2', system-ui, sans-serif;
+  --font-body: 'Nunito', system-ui, sans-serif;
+
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+}
+
+a {
+  color: var(--blue);
+  font-weight: 700;
+}
+
+.page {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  padding: 2rem;
+  text-align: center;
+}
+
+.page h1 {
+  font-family: var(--font-display);
+  font-weight: 800;
+  margin: 0;
+}
+
+.page nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}

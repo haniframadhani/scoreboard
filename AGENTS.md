@@ -12,12 +12,13 @@ Stack (already scaffolded with `create-vite`, do not change it):
 - Oxlint for linting
 - Vite DevTools enabled (development only)
 - No backend, no other runtime dependencies
+- Tailwind CSS is the base styling method. No plain CSS, no CSS modules, no styled-components. UI component libraries (shadcn/ui, Material UI, React Bits, etc.) are allowed on top of Tailwind when a component is genuinely needed; do not add one speculatively.
 
 ## Working rules
 1. Working first, styling second. Finish and verify all of Phase 1 in `TASKS.md` before doing Phase 2 styling.
-2. Keep dependencies minimal: only what the scaffold already installed. Do not add a router, UI kit, CSS framework or state library without updating `PLANNING.md` first and explaining why.
+2. Keep dependencies minimal: only what the scaffold already installed plus Tailwind CSS. Do not add a router or state library without updating `PLANNING.md` first and explaining why. UI component libraries (shadcn/ui, Material UI, React Bits, etc.) are allowed on top of Tailwind when a component is genuinely needed; do not add one speculatively.
 3. All shared state lives in one module (`src/store.ts`). Pages read state through a hook and change it through exported actions. Pages never touch `localStorage` or `BroadcastChannel` directly.
-4. Colors and fonts come from CSS variables defined once, using the tokens in `DESIGN.md`.
+4. Styling is Tailwind CSS utility classes. No plain CSS rules, no CSS modules, no styled-components. A `style={}` attribute is allowed only for values Tailwind cannot express (runtime-computed sizes or colors). Colors and fonts come from one `@theme` block built from the tokens in `DESIGN.md`, never hard-coded hex values inside components.
 5. Maximum 4 teams/people. The audience page is a grid of cards, not a list. It has no buttons, inputs or links. It must be readable from the back of a room.
 6. Destructive actions on the operator page (remove team, reset scores, clear all) require confirmation.
 7. Tick the checkboxes in `TASKS.md` as work is finished. Do not tick a task that has not been verified.
@@ -26,6 +27,7 @@ Stack (already scaffolded with `create-vite`, do not change it):
 10. Never commit. Do not run `git commit`, `git add`, `git tag`, `git push` or `--no-verify`. When a task or a group of changes is ready to commit, print a ready-to-run Conventional Commits message in the reply and let the user commit it.
 
 ## Tools
+- Dev and preview servers are long-running processes. Before starting one, check whether it is already up (`curl -s http://localhost:5173/` for dev, `http://localhost:4173/` for preview). If it responds, reuse it; never kill a running server to start your own. Ports are pinned with `strictPort`, so a second server on the same port fails anyway.
 - Use the `context7` MCP for Vite, React, React Compiler and Oxlint docs, and the `mdn` MCP for `BroadcastChannel`, the `storage` event and CSS grid.
 - Use the `scoreboard-verify` skill after every store or page change.
 - Use `frontend-design` only in Phase 2 (styling), and follow `DESIGN.md`.

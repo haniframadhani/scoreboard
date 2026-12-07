@@ -5,11 +5,12 @@ Work top to bottom. Do not start Phase 2 until Phase 1 is verified.
 ## Phase 1: Make it work (priority)
 ### Setup
 - [x] Confirm the scaffold runs (`npm install`, dev server starts, Vite DevTools opens) and the lint script runs
-- [ ] Remove the template demo content (default counter, logos, demo CSS)
+- [x] Remove the template demo content (default counter, logos, demo CSS)
 - [x] Write `README.md` (how to run, how to lint, sync limits from `planning.md`)
-- [ ] Hash routing for `#/`, `#/operator`, `#/display`
-- [ ] Pin the dev and preview ports in the Vite config (`strictPort`) and write the exact URLs in the README
-- [ ] Bundle fonts locally (no external font or CDN requests); confirm the app works with the network disabled
+- [x] Hash routing for `#/`, `#/operator`, `#/display`
+- [x] Pin the dev and preview ports in the Vite config (`strictPort`) and write the exact URLs in the README
+- [x] Bundle fonts locally (no external font or CDN requests); confirm the app works with the network disabled
+- [ ] Install Tailwind CSS (the only styling method from here on): `tailwindcss` + the Vite plugin, `src/styles.css` becomes the Tailwind entry with `@import "tailwindcss"` and the `@theme` tokens. Until this is done the placeholder styles in `src/styles.css` are plain CSS and must not be extended.
 
 ### Store and sync
 - [ ] `src/store.ts` with the typed state, actions and `useScoreboard()` hook from `planning.md`

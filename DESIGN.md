@@ -24,6 +24,8 @@ Rules:
 - Keep text contrast readable. Use white text on orange/blue only at large or bold sizes; check contrast.
 - Each team keeps the same accent color for its badge (based on creation order), even when its rank changes. Four teams means four accent colors, one each.
 
+Implementation note: styling is Tailwind CSS (see [`PLANNING.md`](PLANNING.md)); no plain CSS. The tokens above live in one `@theme` block in `src/styles.css`, so utilities like `bg-orange` and `font-display` map to these exact values. This file stays the single source of truth: change a hex here and in the `@theme` block, never inline in a component. A UI library (shadcn/ui, Material UI, etc.) may be used on top, but its theming must point back at these tokens.
+
 ## Typography
 - Display (title, scores, ranks): a rounded, bold display face such as Baloo 2.
 - Body (names, controls): a friendly sans such as Nunito.

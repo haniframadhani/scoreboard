@@ -2,7 +2,7 @@
 
 A scoreboard for a live quiz show that runs on one laptop with no server. The host changes scores on an operator page, the audience watches a read-only grid on a projector or screen share, and both windows stay in sync inside the same browser.
 
-> **Status: scaffolding only.** The project setup, hooks, tooling and docs are ready. The app source is still the Vite starter (counter, logos, demo CSS), so the pages, store and routes described below are the planned behaviour. Phase 1 in [`TASKS.md`](TASKS.md) is the next step.
+> **Status: scaffold cleaned, routing and fonts in place.** The project setup, hooks, tooling and docs are ready. Hash routing (`#/`, `#/operator`, `#/display`) works and the fonts are bundled locally. The store and both pages described below are the planned behaviour. The store and pages in [`TASKS.md`](TASKS.md) are the next step.
 
 ## Contents
 
@@ -81,9 +81,14 @@ npm run build        # type check, then bundle into dist/
 npm run preview      # http://localhost:4173/
 ```
 
-Open `http://localhost:5173/#/operator` and `http://localhost:5173/#/display`, or the same paths on port 4173 when using `preview`. The three routes land with Phase 1; until then every URL shows the starter page.
+Open `http://localhost:5173/#/operator` and `http://localhost:5173/#/display`, or the same paths on port 4173 when using `preview`.
 
-Vite picks the next free port when 5173 or 4173 is taken. Both windows must then use the URL Vite prints, because a different port is a different origin and the sync stops. Pinning the ports with `strictPort` is on the Phase 1 list in [`TASKS.md`](TASKS.md).
+Both ports are pinned in `vite.config.ts` with `strictPort: true` (dev 5173, preview 4173). If a port is taken, the server exits with an error instead of silently picking another port, because a different port is a different origin and the sync would stop. Free the port (or change it in `vite.config.ts`) and start again; always use the URLs below.
+
+| Mode | Exact URLs |
+|---|---|
+| `npm run dev` | `http://localhost:5173/#/operator` and `http://localhost:5173/#/display` |
+| `npm run preview` | `http://localhost:4173/#/operator` and `http://localhost:4173/#/display` |
 
 ## Running a show
 
@@ -149,11 +154,13 @@ These are by design for the intended setup, not bugs.
 .
 ├── index.html              # Vite entry, mounts src/main.tsx
 ├── src/
-│   ├── main.tsx            # React root
-│   ├── App.tsx             # Vite starter demo (to be replaced)
-│   ├── App.css, index.css  # starter styles (to be replaced)
-│   └── assets/             # starter images (to be replaced)
-├── public/                 # favicon.svg, icons.svg
+│   ├── main.tsx            # React root, imports bundled fonts + styles.css
+│   ├── App.tsx             # hash routing (#/, #/operator, #/display)
+│   ├── styles.css          # Tailwind entry: @theme tokens (palette + fonts)
+│   └── pages/
+│       ├── Operator.tsx    # operator page (placeholder, Phase 1)
+│       └── Display.tsx     # audience page (placeholder, Phase 1)
+├── public/                 # favicon.svg
 ├── scripts/
 │   ├── chrome-path.sh      # finds a usable Chromium/Chrome
 │   ├── playwright-mcp.sh   # starts the Playwright MCP with that browser
@@ -164,7 +171,7 @@ These are by design for the intended setup, not bugs.
 │   └── commit-msg          # message gate
 ├── .opencode/skills/       # installed agent skills (10)
 ├── opencode.json           # MCP servers and instruction files
-├── vite.config.ts          # React, React Compiler, DevTools
+├── vite.config.ts          # React, React Compiler, DevTools, pinned ports
 ├── tsconfig*.json          # strict TypeScript
 ├── .oxlintrc.json          # Oxlint plugins and rules
 ├── PLANNING.md             # goal, stack, sync approach, decisions log
@@ -228,16 +235,16 @@ node scripts/commit-msg.mjs /tmp/msg.txt   # exit 0 when valid
 
 ## Styling
 
-Plain CSS with CSS variables, no CSS framework and no UI kit. Tokens live in one place and come from [`DESIGN.md`](DESIGN.md):
+Styling is Tailwind CSS utility classes, with no plain CSS, no CSS modules and no UI kit. UI component libraries (shadcn/ui, Material UI, React Bits, etc.) are allowed on top of Tailwind when a component is genuinely needed. Tokens live in one `@theme` block in `src/styles.css` and come from [`DESIGN.md`](DESIGN.md). Tailwind is not installed yet; see Phase 1 in [`TASKS.md`](TASKS.md):
 
 - Primary orange `#f47920` and primary blue `#1268b3`, with equal weight.
 - White background `#ffffff`, ink `#1b2430`, border `#e6e9ee`.
 - Accents in small doses: yellow `#ffcc00`, pink `#e6007e`, green `#00b894`, purple `#8e44ad`, coral `#ff5e5b`, cyan `#00c2e0`.
 - Four teams get four accent colours, one each, fixed by creation order.
 - Text contrast is checked against WCAG AA. White on orange or blue is only for large or bold text.
-- Fonts must ship inside the repo, with a system font fallback stack. Nothing is fetched from a font CDN.
+- Fonts ship inside the repo as `@fontsource/baloo-2` and `@fontsource/nunito`, loaded from `node_modules` and bundled into `dist/assets` by Vite at build time. The CSS stacks end with a system font fallback. Nothing is fetched from a font CDN.
 
-Runtime dependencies are only `react` and `react-dom`. Everything else is dev tooling.
+Runtime dependencies are `react`, `react-dom`, `@fontsource/baloo-2`, `@fontsource/nunito`, and (once installed) `tailwindcss`. Everything else is dev tooling.
 
 ## Offline and local only
 
@@ -298,7 +305,7 @@ Never install Python packages globally. Run the pixel scripts with `.venv/bin/py
 |---|---|
 | The audience page does not update | The windows are on different origins. Check one is not `127.0.0.1` while the other is `localhost`. Reload both from the URL Vite prints. |
 | Changes appear on one window only | A private window, a second browser, or two operator tabs. Use two normal windows of one profile, with a single operator tab. |
-| Vite starts on a port other than 5173 or 4173 | The port was busy. Use the printed URL in both windows. Pinning the port is on the Phase 1 list. |
+| Vite exits with "Port 5173/4173 is already in use" | The port is pinned with `strictPort` so the origin never changes. Free the port or change it in `vite.config.ts`. |
 | Scores are gone | Site data was cleared for that origin, or a different browser profile is open. |
 | A commit is blocked by `pre-commit` | Run `npm run lint` and `npm run build` yourself, fix the reported error, then commit again. |
 | A commit is rejected by `commit-msg` | The message does not match `<type>[(scope)][!]: <description>`. The hook prints the exact reason and a link to the spec. |
