@@ -10,7 +10,8 @@ Work top to bottom. Do not start Phase 2 until Phase 1 is verified.
 - [x] Hash routing for `#/`, `#/operator`, `#/display`
 - [x] Pin the dev and preview ports in the Vite config (`strictPort`) and write the exact URLs in the README
 - [x] Bundle fonts locally (no external font or CDN requests); confirm the app works with the network disabled
-- [ ] Install Tailwind CSS (the only styling method from here on): `tailwindcss` + the Vite plugin, `src/styles.css` becomes the Tailwind entry with `@import "tailwindcss"` and the `@theme` tokens. Until this is done the placeholder styles in `src/styles.css` are plain CSS and must not be extended.
+- [x] Install Tailwind CSS (the only styling method from here on): `tailwindcss` + the Vite plugin, `src/styles.css` becomes the Tailwind entry with `@import "tailwindcss"` and the `@theme` tokens. Until this is done the placeholder styles in `src/styles.css` are plain CSS and must not be extended.
+  - Tailwind CSS 4.3.5 installed as a dev dependency with `@tailwindcss/vite`, registered in `vite.config.ts`, tokens in the `@theme` block, placeholder plain-CSS rules replaced by utility classes. Verified in the production build: correct fonts, zero external requests, no console errors.
 
 ### Store and sync
 - [ ] `src/store.ts` with the typed state, actions and `useScoreboard()` hook from `planning.md`

@@ -235,7 +235,7 @@ node scripts/commit-msg.mjs /tmp/msg.txt   # exit 0 when valid
 
 ## Styling
 
-Styling is Tailwind CSS utility classes, with no plain CSS, no CSS modules and no UI kit. UI component libraries (shadcn/ui, Material UI, React Bits, etc.) are allowed on top of Tailwind when a component is genuinely needed. Tokens live in one `@theme` block in `src/styles.css` and come from [`DESIGN.md`](DESIGN.md). Tailwind is not installed yet; see Phase 1 in [`TASKS.md`](TASKS.md):
+Styling is Tailwind CSS utility classes, with no plain CSS, no CSS modules and no UI kit. UI component libraries (shadcn/ui, Material UI, React Bits, etc.) are allowed on top of Tailwind when a component is genuinely needed. Tokens live in the `@theme` block in `src/styles.css` and come from [`DESIGN.md`](DESIGN.md). Tailwind CSS 4.3.5 is installed with `@tailwindcss/vite`:
 
 - Primary orange `#f47920` and primary blue `#1268b3`, with equal weight.
 - White background `#ffffff`, ink `#1b2430`, border `#e6e9ee`.
