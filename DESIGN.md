@@ -55,7 +55,7 @@ Grid of big score cards (max 4), not a list. Fixed positions in creation order; 
 - Each card keeps its own accent color (badge and a thick top edge), based on creation order.
 - Leader card: orange border, light orange tint, crown or star next to the rank, larger score in orange. Other cards: blue score, thin neutral border. The leader must stay clearly different from the rest.
 - Cards stretch to fill the screen height under the title; the grid never scrolls.
-- No controls of any kind.
+- Optional rank sorting (host toggle) slides cards to their new slots, keeping their own accent color. No controls of any kind.
 
 ## Operator page layout
 ```
@@ -83,6 +83,8 @@ Show title  [______________]
 ## Motion
 - Score up: the card pops slightly with a green tint (about 0.9s).
 - Score down: the card shakes briefly (about 0.5s).
+- Leader change: a short confetti burst (about 1.2s) and a soft chime. The burst is skipped under `prefers-reduced-motion`; the chime is not motion and stays.
+- Rank sorting: cards slide to their new slots (about 0.5s), skipped under `prefers-reduced-motion`.
 - No other autonomous motion. Disable all of it under `prefers-reduced-motion`.
 
 ## Accessibility floor

@@ -1,13 +1,18 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   MAX_TEAMS,
   addScore,
   addTeam,
   clearAll,
+  getState,
+  importState,
   removeTeam,
   renameTeam,
   resetScores,
+  setSortByRank,
   setTitle,
+  undoLastScore,
+  useCanUndo,
   useScoreboard,
 } from '../store'
 
@@ -144,9 +149,64 @@ function TeamRow({
 }
 
 export default function Operator() {
-  const { title, teams } = useScoreboard()
+  const { title, teams, sortByRank } = useScoreboard()
+  const canUndo = useCanUndo()
   const [newName, setNewName] = useState('')
+  const [showDataStatus, setShowDataStatus] = useState('')
+  const nameInput = useRef<HTMLInputElement>(null)
+  const fileInput = useRef<HTMLInputElement>(null)
   const atMax = teams.length >= MAX_TEAMS
+
+  // Ctrl/Cmd+Z undoes the last score change; Alt+N jumps to the add-team field.
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      const target = event.target
+      const typing =
+        target instanceof HTMLElement &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
+      if (
+        (event.metaKey || event.ctrlKey) &&
+        !event.shiftKey &&
+        !event.altKey &&
+        event.key.toLowerCase() === 'z' &&
+        !typing
+      ) {
+        event.preventDefault()
+        undoLastScore()
+        return
+      }
+      if (event.altKey && !event.metaKey && !event.ctrlKey && event.key.toLowerCase() === 'n') {
+        event.preventDefault()
+        nameInput.current?.focus()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+
+  function exportJson() {
+    const json = JSON.stringify(getState(), null, 2)
+    const blob = new Blob([json], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `quiz-scoreboard-${new Date().toISOString().slice(0, 10)}.json`
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+    setShowDataStatus(`Exported ${getState().teams.length} team(s) as JSON.`)
+  }
+
+  async function importFile(file: File | undefined) {
+    if (file === undefined) return
+    if (!window.confirm('Replace the current scoreboard with this file?')) return
+    try {
+      const parsed: unknown = JSON.parse(await file.text())
+      if (!importState(parsed)) throw new Error('invalid')
+      setShowDataStatus(`Imported "${getState().title}" with ${getState().teams.length} team(s).`)
+    } catch {
+      setShowDataStatus('That file is not a valid scoreboard. Nothing was changed.')
+    }
+  }
 
   return (
     <div className="flex min-h-dvh flex-col bg-bg font-body text-ink">
@@ -177,6 +237,16 @@ export default function Operator() {
           />
         </label>
 
+        <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-line bg-line/30 p-3">
+          <input
+            type="checkbox"
+            checked={sortByRank}
+            onChange={(e) => setSortByRank(e.target.checked)}
+            className="h-5 w-5 accent-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
+          />
+          <span className="font-body font-bold text-ink">Sort audience grid by rank</span>
+        </label>
+
         <form
           onSubmit={(e) => {
             e.preventDefault()
@@ -192,9 +262,11 @@ export default function Operator() {
               </span>
               <input
                 aria-label="Team or person name"
+                aria-keyshortcuts="Alt+N"
                 className={field}
                 disabled={atMax}
                 placeholder="e.g. The Blue Barracudas"
+                ref={nameInput}
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
               />
@@ -232,8 +304,59 @@ export default function Operator() {
           </ul>
         )}
 
+        <section className="flex flex-col gap-2 rounded-xl border border-line bg-line/30 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="font-display text-xl font-extrabold text-orange-deep">Show data</h2>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={exportJson}
+                className={`${action} bg-blue text-white hover:bg-blue/90 active:bg-blue/80`}
+              >
+                Export JSON
+              </button>
+              <button
+                type="button"
+                onClick={() => fileInput.current?.click()}
+                className={`${action} border border-line text-ink hover:bg-line/60 active:bg-line`}
+              >
+                Import JSON
+              </button>
+            </div>
+          </div>
+          <p className="font-body text-sm text-ink/80">
+            Export saves the title, teams and scores as a file. Import replaces everything. The file must use
+            the scoreboard format.
+          </p>
+          {showDataStatus ? (
+            <p role="status" className="font-body text-sm font-bold text-ink">
+              {showDataStatus}
+            </p>
+          ) : null}
+          <input
+            ref={fileInput}
+            type="file"
+            accept="application/json,.json"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0]
+              e.target.value = ''
+              void importFile(file)
+            }}
+          />
+        </section>
+
         {teams.length > 0 ? (
           <footer className="flex flex-wrap gap-3 border-t border-line pt-4">
+            <button
+              type="button"
+              disabled={!canUndo}
+              aria-keyshortcuts="Control+Z Meta+Z"
+              onClick={undoLastScore}
+              className={`${action} border border-line text-ink hover:bg-line/60 active:bg-line disabled:cursor-not-allowed disabled:opacity-50`}
+            >
+              Undo last score change
+            </button>
             <button
               type="button"
               onClick={() => {
@@ -256,13 +379,15 @@ export default function Operator() {
         ) : null}
 
         <p className="mt-auto pt-6 font-body text-sm">
-          <a
-            className="rounded font-bold text-blue underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
-            href="#/"
-          >
-            Back
-          </a>
+          <span className="font-bold">Shortcuts: </span>
+          <kbd className="rounded border border-line bg-line/60 px-1 font-mono text-xs font-bold">Ctrl</kbd>+<kbd className="rounded border border-line bg-line/60 px-1 font-mono text-xs font-bold">Z</kbd> undo, <kbd className="rounded border border-line bg-line/60 px-1 font-mono text-xs font-bold">Alt</kbd>+<kbd className="rounded border border-line bg-line/60 px-1 font-mono text-xs font-bold">N</kbd> add-team field.
         </p>
+        <a
+          className="rounded font-bold text-blue underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
+          href="#/"
+        >
+          Back
+        </a>
       </main>
     </div>
   )

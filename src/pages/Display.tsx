@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { useScoreboard, type Team } from '../store'
 
 /** One accent per creation slot, so a team keeps its color all show. */
@@ -32,6 +32,14 @@ function leaderScore(teams: Team[]): number | null {
   return Math.max(...teams.map((team) => team.score))
 }
 
+/** Ids of the leading teams; empty when every score is tied. */
+function leaderIds(teams: Team[]): string[] {
+  if (teams.length === 0) return []
+  const top = Math.max(...teams.map((team) => team.score))
+  const ids = teams.filter((team) => team.score === top).map((team) => team.id)
+  return ids.length === teams.length ? [] : ids
+}
+
 function gridClass(count: number): string {
   if (count <= 1) return 'grid-cols-1'
   if (count === 2) return 'grid-cols-1 sm:grid-cols-2'
@@ -39,24 +47,19 @@ function gridClass(count: number): string {
   return 'grid-cols-1 sm:grid-cols-2'
 }
 
-function Card({
-  team,
-  index,
-  rank,
-  isLeader,
-  flash,
-  scoreSize,
-  onFlashEnd,
-}: {
+type CardProps = {
   team: Team
-  index: number
+  /** Creation index, so the team keeps its accent color. */
+  slot: number
   rank: number
   isLeader: boolean
   flash: Flash | undefined
   scoreSize: string
   onFlashEnd: (id: string) => void
-}) {
-  const accent = ACCENTS[index % ACCENTS.length]!
+}
+
+function Card({ team, slot, rank, isLeader, flash, scoreSize, onFlashEnd }: CardProps) {
+  const accent = ACCENTS[slot % ACCENTS.length]
   const motion = flash
     ? flash.dir === 'up'
       ? 'animate-score-up motion-reduce:animate-none'
@@ -67,7 +70,7 @@ function Card({
     <article
       key={`${team.id}:${flash?.seq ?? 0}`}
       onAnimationEnd={() => onFlashEnd(team.id)}
-      className={`relative flex min-h-0 flex-col items-center justify-center overflow-hidden rounded-[1.5vmin] p-[2.5vmin] ${
+      className={`relative flex w-full min-h-0 flex-col items-center justify-center overflow-hidden rounded-[1.5vmin] p-[2.5vmin] ${
         isLeader ? 'border-[0.6vmin] border-orange bg-orange/20' : `border-2 border-line border-t-[0.8vmin] ${accent.edge}`
       } ${motion}`}
     >
@@ -94,12 +97,65 @@ function Card({
   )
 }
 
+type Piece = { color: string; dx: number; dy: number; rot: number; delay: number; size: number }
+
+function makePieces(): Piece[] {
+  return Array.from({ length: 48 }, () => {
+    const angle = Math.random() * Math.PI * 2
+    const distance = 26 + Math.random() * 34
+    return {
+      color: CONFETTI[Math.floor(Math.random() * CONFETTI.length)]!,
+      dx: Math.cos(angle) * distance,
+      dy: Math.sin(angle) * distance - 12,
+      rot: (Math.random() - 0.5) * 720,
+      delay: Math.random() * 140,
+      size: 8 + Math.random() * 8,
+    }
+  })
+}
+
+/** Confetti burst shown when the leader changes. Gone after about 1.4 s. */
+function LeaderBurst() {
+  const [pieces] = useState(makePieces)
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none fixed inset-0 z-50 overflow-hidden motion-reduce:hidden"
+    >
+      {pieces.map((piece, index) => (
+        <span
+          key={index}
+          className={`absolute top-[45%] left-1/2 animate-confetti rounded-[2px] opacity-0 ${piece.color}`}
+          style={{
+            width: `${piece.size}px`,
+            height: `${piece.size * 0.5}px`,
+            animationDelay: `${piece.delay}ms`,
+            '--dx': `${piece.dx.toFixed(1)}vmin`,
+            '--dy': `${piece.dy.toFixed(1)}vmin`,
+            '--rot': `${Math.round(piece.rot)}deg`,
+          } as CSSProperties}
+        />
+      ))}
+    </div>
+  )
+}
+
 export default function Display() {
-  const { title, teams } = useScoreboard()
+  const { title, teams, sortByRank } = useScoreboard()
   const top = leaderScore(teams)
   const [prevTeams, setPrevTeams] = useState(teams)
   const [flashes, setFlashes] = useState<Record<string, Flash>>({})
+  const [burst, setBurst] = useState(0)
   const [cursorHidden, setCursorHidden] = useState(false)
+
+  // Nodes of the score cards, for the FLIP animation when the grid order changes.
+  const cardNodes = useRef(new Map<string, HTMLDivElement>())
+  const lastRects = useRef(new Map<string, DOMRect>())
+
+  function registerCard(id: string, node: HTMLDivElement | null) {
+    if (node === null) cardNodes.current.delete(id)
+    else cardNodes.current.set(id, node)
+  }
 
   // Detect score changes while rendering, the React-blessed way to derive state
   // from new props: compare against the previous snapshot, then store it.
@@ -108,16 +164,28 @@ export default function Display() {
     const changed = teams.filter(
       (team) => before.has(team.id) && before.get(team.id) !== team.score,
     )
-    setPrevTeams(teams)
     if (changed.length > 0) {
+      const previousLeaders = leaderIds(prevTeams)
+      const nextLeaders = leaderIds(teams)
+      const leaderChanged =
+        nextLeaders.length > 0 &&
+        (previousLeaders.length !== nextLeaders.length ||
+          previousLeaders.some((id) => !nextLeaders.includes(id)))
+      if (leaderChanged) setBurst((count) => count + 1)
       setFlashes((current) => {
         const next = { ...current }
         for (const team of changed) {
-          next[team.id] = { dir: team.score > before.get(team.id)! ? 'up' : 'down', seq: (next[team.id]?.seq ?? 0) + 1 }
+          const previousScore = before.get(team.id)
+          if (previousScore === undefined) continue
+          next[team.id] = {
+            dir: team.score > previousScore ? 'up' : 'down',
+            seq: (next[team.id]?.seq ?? 0) + 1,
+          }
         }
         return next
       })
     }
+    setPrevTeams(teams)
   }
 
   // F or a double click toggles fullscreen. No visible button, per DESIGN.md.
@@ -146,7 +214,6 @@ export default function Display() {
     window.addEventListener('mousemove', wake)
     window.addEventListener('keydown', wake)
     return () => {
-      clearTimeout(timer)
       window.removeEventListener('mousemove', wake)
       window.removeEventListener('keydown', wake)
     }
@@ -186,6 +253,83 @@ export default function Display() {
     }
   }, [])
 
+  // Load the leader-change chime lazily so a missing file cannot break the page.
+  const audioRef = useRef<HTMLAudioElement | null>(null)
+
+  useEffect(() => {
+    const audio = new Audio(`${import.meta.env.BASE_URL}sounds/leader-change.wav`)
+    audio.preload = 'auto'
+    audio.volume = 0.45
+    let unlocked = false
+    // Browsers may block audio until a user gesture on this page.
+    const unlock = () => {
+      if (unlocked || !audio.paused) return
+      void audio
+        .play()
+        .then(() => {
+          audio.pause()
+          audio.currentTime = 0
+          unlocked = true
+        })
+        .catch(() => {})
+    }
+    window.addEventListener('pointerdown', unlock)
+    window.addEventListener('keydown', unlock)
+    audioRef.current = audio
+    return () => {
+      window.removeEventListener('pointerdown', unlock)
+      window.removeEventListener('keydown', unlock)
+      audio.pause()
+      audioRef.current = null
+    }
+  }, [])
+
+  // Play the chime and clear the burst state.
+  useEffect(() => {
+    if (burst === 0) return
+    const audio = audioRef.current
+    if (audio !== null) {
+      audio.currentTime = 0
+      void audio.play().catch(() => {})
+    }
+    const timer = setTimeout(() => setBurst(0), 1700)
+    return () => clearTimeout(timer)
+  }, [burst])
+
+  // Move cards that change position (for example when sorting by rank).
+  // FLIP: start from the old position, transition to the new one.
+  useLayoutEffect(() => {
+    const next = new Map<string, DOMRect>()
+    for (const [id, node] of cardNodes.current) {
+      next.set(id, node.getBoundingClientRect())
+    }
+    const previous = lastRects.current
+    if (previous.size > 0) {
+      let reduceMotion = false
+      if (typeof window.matchMedia === 'function') {
+        reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      }
+      if (!reduceMotion) {
+        for (const [id, rect] of next) {
+          const oldRect = previous.get(id)
+          const node = cardNodes.current.get(id)
+          if (oldRect === undefined || node === undefined) continue
+          const dx = oldRect.left - rect.left
+          const dy = oldRect.top - rect.top
+          if (dx === 0 && dy === 0) continue
+          node.animate(
+            [
+              { transform: `translate(${dx}px, ${dy}px)` },
+              { transform: 'none' },
+            ],
+            { duration: 520, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
+          )
+        }
+      }
+    }
+    lastRects.current = next
+  })
+
   function clearFlash(id: string) {
     setFlashes((current) => {
       if (!(id in current)) return current
@@ -214,6 +358,9 @@ export default function Display() {
   }
 
   const scoreSize = SCORE_SIZE[teams.length] ?? SCORE_SIZE[4]!
+  // Sorted copy for display; the stored order and colors never change.
+  const ordered = sortByRank ? [...teams].sort((a, b) => b.score - a.score) : teams
+  const slots = new Map(teams.map((team, index) => [team.id, index] as const))
 
   return (
     <main
@@ -239,19 +386,22 @@ export default function Display() {
       </h1>
 
       <section className={`grid min-h-0 flex-1 gap-[2vmin] ${gridClass(teams.length)}`} aria-label="Scoreboard">
-        {teams.map((team, index) => (
-          <Card
-            key={team.id}
-            team={team}
-            index={index}
-            rank={rankOf(team, teams)}
-            isLeader={top !== null && team.score === top}
-            flash={flashes[team.id]}
-            scoreSize={scoreSize}
-            onFlashEnd={clearFlash}
-          />
+        {ordered.map((team) => (
+          <div key={team.id} ref={(node) => registerCard(team.id, node)} className="flex min-h-0">
+            <Card
+              team={team}
+              slot={slots.get(team.id) ?? 0}
+              rank={rankOf(team, teams)}
+              isLeader={top !== null && team.score === top}
+              flash={flashes[team.id]}
+              scoreSize={scoreSize}
+              onFlashEnd={clearFlash}
+            />
+          </div>
         ))}
       </section>
+
+      {burst > 0 ? <LeaderBurst key={burst} /> : null}
     </main>
   )
 }

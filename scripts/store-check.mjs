@@ -18,7 +18,7 @@ globalThis.window = {
 const store = await import('../src/store.ts')
 
 // Corrupt JSON falls back to the default state instead of throwing.
-assert.deepEqual(store.getState(), { title: 'Quiz Show', teams: [] })
+assert.deepEqual(store.getState(), { title: 'Quiz Show', teams: [], sortByRank: false })
 
 // Snapshot stability: the same reference until the state actually changes.
 const before = store.getState()
@@ -41,6 +41,10 @@ store.addScore(id, 2.9)
 store.addScore(id, -20)
 assert.equal(store.getState().teams[0].score, -13)
 store.addScore(id, Number.NaN)
+assert.equal(store.getState().teams[0].score, -13)
+// Unknown team ids and zero deltas change nothing.
+store.addScore('missing', 5)
+store.addScore(id, 0)
 assert.equal(store.getState().teams[0].score, -13)
 
 // MAX_TEAMS is enforced in the store, not just in the UI.
@@ -70,6 +74,72 @@ assert.equal(store.getState().teams[0].score, 7)
 data.set(KEY, JSON.stringify({ title: 'x', teams: [{ id: 1 }] }))
 handlers.storage({ key: KEY })
 assert.equal(store.getState().title, 'Other Tab')
+
+// sortByRank is optional in saved data and can be toggled.
+store.setSortByRank(true)
+assert.equal(store.getState().sortByRank, true)
+store.setSortByRank(false)
+assert.equal(store.getState().sortByRank, false)
+
+// addScore is undoable; undo puts the previous score back.
+const red = store.getState().teams[0]
+store.addScore(red.id, 5)
+assert.equal(red.id, store.getState().teams[0].id)
+assert.equal(store.getState().teams[0].score, 12)
+assert.equal(store.canUndo(), true)
+store.undoLastScore()
+assert.equal(store.getState().teams[0].score, 7)
+assert.equal(store.canUndo(), false)
+// Undoing without history is a no-op.
+store.undoLastScore()
+assert.equal(store.getState().teams[0].score, 7)
+
+// resetScores is undoable too.
+store.addScore(red.id, 30)
+store.resetScores()
+assert.ok(store.getState().teams.every((team) => team.score === 0))
+store.undoLastScore()
+assert.equal(store.getState().teams[0].score, 37)
+// The first change is still in the history, so undo once more.
+store.undoLastScore()
+assert.equal(store.getState().teams[0].score, 7)
+assert.equal(store.canUndo(), false)
+
+// A remote change (storage event) clears the local undo history.
+store.addScore(red.id, 5)
+assert.equal(store.canUndo(), true)
+data.set(KEY, JSON.stringify(store.getState()))
+handlers.storage({ key: KEY })
+assert.equal(store.canUndo(), false)
+assert.equal(store.getState().teams[0].score, 12)
+
+// removeTeam clears the undo history for removed teams.
+store.addScore(red.id, -5)
+assert.equal(store.canUndo(), true)
+store.removeTeam(red.id)
+assert.equal(store.canUndo(), false)
+
+// importState accepts a valid state (sortByRank defaults to false) and rejects bad ones.
+assert.equal(store.importState({ title: 'Imported', teams: [{ id: 'a', name: 'A', score: 3 }] }), true)
+assert.equal(store.getState().title, 'Imported')
+assert.equal(store.getState().sortByRank, false)
+assert.equal(store.importState({ title: 'X', teams: [{ id: 'a', name: 'A', score: 1.5 }] }), false)
+assert.equal(
+  store.importState({ title: 'X', teams: [{ id: 'a', name: 'A', score: 1 }, { id: 'a', name: 'B', score: 1 }] }),
+  false,
+)
+assert.equal(store.importState({ title: 'X', teams: [{ id: 'a', name: '   ', score: 1 }] }), false)
+assert.equal(
+  store.importState({
+    title: 'X',
+    teams: ['a', 'b', 'c', 'd', 'e'].map((name) => ({ id: name, name, score: 0 })),
+  }),
+  false,
+)
+assert.equal(store.importState({ title: 'X', teams: [{ id: 'a', name: 'A', score: 1 }], sortByRank: true }), true)
+assert.equal(store.getState().sortByRank, true)
+assert.equal(store.importState({ nope: 1 }), false)
+assert.equal(store.getState().title, 'X')
 
 store.clearAll()
 assert.deepEqual(store.getState().teams, [])

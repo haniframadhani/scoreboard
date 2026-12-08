@@ -51,34 +51,43 @@ Use hash routing, implemented by hand (no router library):
 ## Data model
 ```ts
 export type Team = { id: string; name: string; score: number } // score is an integer, may be negative
-export type State = { title: string; teams: Team[] }            // title default: "Quiz Show"
+export type State = {
+  title: string                  // default: "Quiz Show"
+  teams: Team[]                  // stored in creation order
+  sortByRank: boolean            // audience grid sorted high score first; default false
+}
 ```
-New teams start at score 0 and are appended to the end of `teams`. The stored order is never changed by ranking. Rank is computed from a sorted copy and shown as a badge on each card.
+New teams start at score 0 and are appended to the end of `teams`. The stored `teams` order is never changed by ranking. Rank is computed from a sorted copy and shown as a badge on each card. `sortByRank` only changes the order the audience grid draws; each card keeps its creation-order colour.
 
 ## Store interface (single module)
-Actions: `setTitle(title)`, `addTeam(name)` (ignore empty/whitespace names and ignore the call when `MAX_TEAMS` is already reached), `removeTeam(id)`, `renameTeam(id, name)`, `addScore(id, delta)`, `resetScores()`, `clearAll()`.
-Hook: `useScoreboard()` returns the current state and re-renders on any change, local or from another tab. Use `useSyncExternalStore`.
-Handle corrupted, missing or wrongly shaped saved JSON by falling back to the default state (use a type guard, since `JSON.parse` returns untyped data).
+Actions: `setTitle(title)`, `setSortByRank(enabled)`, `addTeam(name)` (ignore empty/whitespace names and ignore the call when `MAX_TEAMS` is already reached), `removeTeam(id)`, `renameTeam(id, name)`, `addScore(id, delta)`, `resetScores()`, `undoLastScore()`, `clearAll()`, `importState(value)` (validates through the same type guard and returns false when the shape is wrong).
+Hooks: `useScoreboard()` returns the current state and re-renders on any change, local or from another tab. `useCanUndo()` reports whether a score change can be undone. Both use `useSyncExternalStore`.
+Undo history lives in memory for the tab that made the change: it covers `addScore` and `resetScores`, is capped at 50 steps, and is cleared by a change from another tab, `removeTeam`, `clearAll` and `importState`.
+Handle corrupted, missing or wrongly shaped saved JSON by falling back to the default state (use a type guard, since `JSON.parse` returns untyped data). Missing `sortByRank` (state saved before Phase 3) means `false`, so old state still loads.
 `useSyncExternalStore` snapshots must be stable: return the same object reference until the state actually changes, otherwise React re-renders in a loop.
 Use `crypto.randomUUID()` for team ids.
 
 ## Operator page requirements
 - Edit show title.
+- Toggle "Sort audience grid by rank" (default off; synced to the audience page).
 - Add a team/person by name (Enter key submits). When 4 teams exist, disable the form and show "Maximum of 4 teams reached".
 - Per team: editable name, current score, quick buttons -10, -5, -1, +1, +5, +10, a custom amount input with Add and Subtract, and Remove.
-- Footer: Reset scores, Clear all teams.
+- Footer: Undo last score change (disabled when there is nothing to undo), Reset scores, Clear all teams.
+- Export the scoreboard as JSON and import it back; import asks for confirmation and rejects malformed files without changing anything.
+- Keyboard shortcuts: `Ctrl`/`Cmd`+`Z` undo, `Alt`+`N` focus the add-team field.
 - Button to open the audience page in a separate window using `window.open` with a fixed window name, so clicking it again reuses the same window instead of opening more.
 - Empty state telling the host to add the first team.
 - Usable on a laptop and on a phone.
 
 ## Audience page requirements
 - Show the title and a grid of score cards, one card per team (max 4). Not a list.
-- Card positions stay fixed (creation order) so teams keep the same spot and color during the show. Rank is shown as a badge on each card.
+- Card positions stay fixed (creation order) so teams keep the same spot and color during the show. Rank is shown as a badge on each card. When the host turns on rank sorting, cards animate to their new slots but keep their creation-order colour.
 - Grid by team count: 1 team = one large centered card, 2 = two columns, 3 = three columns, 4 = 2x2. On a narrow portrait screen, stack in one column.
 - The card(s) with the highest score are marked as leader (accent border, crown or "1" badge, larger score). If all scores are tied, including all 0, mark none as leader.
 - Teams with equal scores share the same rank number (1, 1, 3).
 - Large type, high contrast, no controls. The whole grid fits one screen without scrolling.
 - Brief highlight when a team's score goes up and a different one when it goes down, so the audience notices changes.
+- Confetti burst and a short chime when the leader changes. Silent and still when nothing about the leader changes. No burst under `prefers-reduced-motion`.
 - Empty state: "Waiting for the teams..."
 - Handles long names (wrap, do not overflow).
 - Fullscreen: pressing `F` (or double-clicking the page) toggles fullscreen. No visible fullscreen button.
@@ -106,3 +115,7 @@ Use `crypto.randomUUID()` for team ids.
 - 2026-12-07: Store and sync done in `src/store.ts`. One module-level state object, `useSyncExternalStore` for reads, `localStorage` under `quiz-scoreboard:v1` plus a `BroadcastChannel` with the same name for the wake-up signal, and a `storage` listener for the same-origin path. Snapshots are stable: a refresh that produces the same JSON keeps the old object reference, so React does not loop. Data read back is validated by a type guard (`isState` / `isTeam`), and a malformed payload is ignored on refresh instead of resetting a live show to the default state. Non-trivial logic has one runnable check: `scripts/store-check.mjs` (Node's own assert, no framework), which covers corrupt JSON, the guard, snapshot stability, `MAX_TEAMS`, integer scores, blank-name rejection and the storage-event path; the BroadcastChannel path was checked by hand with two browser tabs. Scores accept any finite number and truncate to an integer. `clearAll()` keeps the show title and empties the teams; the task wording is "Clear all teams", so that is the reading used.
 - 2026-12-07: UI component libraries are allowed (clarified by the same request). shadcn/ui, Material UI, React Bits and similar may be used on top of Tailwind when a component is genuinely needed; the "no plain CSS" rule still stands for hand-written styles. They are not installed now and nothing is added speculatively: a few Tailwind utilities beat a library for a button or a grid, and each addition has to be recorded here. Anything a library pulls from a remote host must be bundled instead, because the app must run with no network during the show.
 - 2026-12-07: Phase 2 styling done. Design read: a TV game show scoreboard for a live audience, dial ENERGY 3 / RHYTHM 2 / MOTION 2. Palette and fonts stay in the one `@theme` block in `src/styles.css`; Phase 2 added `--orange-deep` (`#b8560f`) because orange `#f47920` on white is only 2.76:1, below the 3:1 large-text floor, and DESIGN.md wants the leader score in orange. White on orange, green, yellow and cyan fails AA too, so those fills use ink text; white text is only used on blue, purple and pink, which pass. Team badges use yellow, pink, purple and cyan in creation order, with the text colour chosen per badge by the same check. Score feedback is a `score-up` pop (green tint, 0.9 s) and a `score-down` shake (coral, 0.5 s) declared as `--animate-*` entries in `@theme`, each card carries `motion-reduce:animate-none`, and the animations read `prefers-reduced-motion` correctly (checked with Playwright `emulateMedia`). Change detection for the flash uses the React "adjust state during render from the previous snapshot" pattern instead of a `setState` inside `useEffect`, because Oxlint flags that as `react(set-state-in-effect)`; no `useMemo`/`useCallback`/`memo` was added. Fullscreen (`F` or double click), the 2 s idle cursor hide and the Wake Lock are plain `useEffect` listeners; the wake lock is feature-detected and fails silently. The audience grid fits 16:9, 16:10, 4:3, 1080p and 4K with `document.scrollHeight === innerHeight`, and the operator page has no horizontal overflow at 390 px wide with 44 px buttons and a visible 2 px blue focus outline on every control.
+- 2026-12-08: Phase 3, rank sorting. `sortByRank` is part of the shared `State`, so the operator toggle reaches the audience window through the same `localStorage` + `BroadcastChannel` path and survives a reload; it defaults to `false` and is optional when reading saved JSON, so state saved before this change still loads. The stored `teams` order never changes, so accent colours and ranks stay tied to creation order. Reordering is a FLIP animation (measure, `element.animate` from the old position, 520 ms) on a wrapper around each card; the wrapper exists so the score-flash remount of the inner article does not cancel a move. The animation is skipped when `prefers-reduced-motion: reduce` matches. No new dependencies.
+- 2026-12-08: Phase 3, undo and operator shortcuts. `addScore` and `resetScores` push the previous scores onto a module-level stack in `src/store.ts` (max 50 steps), and `undoLastScore()` restores them. The history is per tab and in memory only: a remote change, `removeTeam`, `clearAll` and `importState` clear it, because restoring a removed team or another tab's scores is not possible. `useCanUndo()` uses the same `useSyncExternalStore` subscription as `useScoreboard()` so the button's disabled state follows the stack. Shortcuts are `Ctrl`/`Cmd`+`Z` (ignored while a text field has focus so the browser's native undo still works there) and `Alt`+`N` to focus the add-team field; both are listed in a hint line and exposed with `aria-keyshortcuts`. No `useMemo`/`useCallback`/`memo`.
+- 2026-12-08: Phase 3, leader celebration. A leader change (the set of leading team ids changes and the new set is non-empty, after at least one score change) triggers a 48-piece confetti burst and a short chime. The burst is fixed-position, uses the accent tokens, and is hidden under `prefers-reduced-motion`; the chime still plays because sound is not motion. The sound is a bundled `public/sounds/leader-change.wav` (1.25 s, mono 22.05 kHz, 55 KB) generated by `scripts/make-chime.mjs`; the page builds the `Audio` object lazily from `import.meta.env.BASE_URL`, preloads it, unlocks it on the first pointer or key gesture and catches play failures. Browsers may keep it silent until the audience window itself has had a gesture, so pressing `F` once on the display is the reliable way to arm the sound. No remote asset and no new dependency.
+- 2026-12-08: Phase 3, export and import. Export builds a `Blob` from the current state and downloads `quiz-scoreboard-YYYY-MM-DD.json`; there is no network request. Import reads the chosen file with `File.text()`, uses `importState()` so the file goes through the same type guard as `localStorage` (valid ids, names, integer scores, at most `MAX_TEAMS`, `sortByRank` optional), asks for confirmation first, and reports success or "That file is not a valid scoreboard. Nothing was changed." The page never touches `localStorage` or `BroadcastChannel` directly. The store check now also covers the sort flag, undo, history clearing and accepted and rejected imports; all five Phase 3 items were verified in Playwright with two tabs of the dev server.
