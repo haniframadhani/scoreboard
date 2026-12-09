@@ -13,6 +13,10 @@ const ACCENTS = [
 
 const CONFETTI = ['bg-yellow', 'bg-pink', 'bg-green', 'bg-purple', 'bg-cyan', 'bg-coral', 'bg-orange', 'bg-blue']
 
+/** The top strip uses only the two primary colors, alternating. */
+const STRIP_COLORS = ['bg-orange', 'bg-blue'] as const
+const STRIP_BARS = 8
+
 /** The same party palette as CSS variables, for canvas-confetti. */
 const PARTY_COLORS = [
   '--color-yellow',
@@ -84,12 +88,15 @@ function LeaderTrophy({ size = 16 }: { size?: number }) {
   return <TrophyIcon ref={trophy} size={size} aria-hidden="true" className="shrink-0" />
 }
 
-/** The eight rounded accent bars across the top of every audience screen. */
+/** The eight rounded bars across the top of every audience screen, in the two primary colors. */
 function ConfettiStrip() {
   return (
     <div className="flex w-full gap-[1.4vmin]" aria-hidden="true">
-      {CONFETTI.map((color) => (
-        <span key={color} className={`h-[1.2vmin] flex-1 rounded-full ${color}`} />
+      {Array.from({ length: STRIP_BARS }, (_, index) => (
+        <span
+          key={index}
+          className={`h-[1.2vmin] flex-1 rounded-full ${STRIP_COLORS[index % STRIP_COLORS.length]}`}
+        />
       ))}
     </div>
   )

@@ -40,7 +40,7 @@ Implementation note: styling is Tailwind CSS (see [`PLANNING.md`](PLANNING.md));
 ## Audience page layout
 Grid of big score cards (max 4), not a list. Fixed positions in creation order; the leader is marked, not moved.
 ```
-[ confetti strip: 8 accent bars across the top, rounded ]
+[ confetti strip: 8 bars, alternating orange and blue ]
                  SHOW TITLE (blue, centered)
 
  4 teams (2x2)                     3 teams
@@ -65,7 +65,7 @@ Grid of big score cards (max 4), not a list. Fixed positions in creation order; 
 When the host ends the show, the audience page becomes a full-screen result instead of the grid. It is a snapshot of the winner at that moment, not a live card.
 
 ```
-[ confetti strip: 8 accent bars across the top, rounded ]
+[ confetti strip: 8 bars, alternating orange and blue ]
                     SHOW TITLE (blue, centered)
 
                     [ trophy  WINNER ]   (yellow pill)
@@ -74,7 +74,7 @@ When the host ends the show, the audience page becomes a full-screen result inst
                             120            (orange-deep, huge)
               That’s the show! Thanks for playing. (muted)
 ```
-- Same eight-bar confetti strip and title as the scoreboard, then the result centered in the space below.
+- Same eight-bar orange-and-blue confetti strip and title as the scoreboard, then the result centered in the space below.
 - The yellow WINNER pill uses ink text (10.35:1); the name is ink on white; the score is `--orange-deep` (4.80:1). The trophy loops like the leader trophy.
 - Type uses `vmin` clamps, so 16:9, 16:10 and 4:3 fit without scrolling. A long name wraps inside the 4% safe margin instead of overflowing.
 - Five `canvas-confetti` explosions, 150 pieces each, half a second apart and launched from random points on screen. They are skipped under `prefers-reduced-motion`.
