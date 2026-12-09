@@ -18,7 +18,12 @@ globalThis.window = {
 const store = await import('../src/store.ts')
 
 // Corrupt JSON falls back to the default state instead of throwing.
-assert.deepEqual(store.getState(), { title: 'Quiz Show', teams: [], sortByRank: false })
+assert.deepEqual(store.getState(), {
+  title: 'Quiz Show',
+  teams: [],
+  sortByRank: false,
+  winner: null,
+})
 
 // Snapshot stability: the same reference until the state actually changes.
 const before = store.getState()
@@ -69,6 +74,8 @@ data.set(
 handlers.storage({ key: KEY })
 assert.equal(store.getState().title, 'Other Tab')
 assert.equal(store.getState().teams[0].score, 7)
+// State saved before the end-show feature has no winner field and still loads.
+assert.equal(store.getState().winner, null)
 
 // A wrongly shaped payload is rejected by the type guard.
 data.set(KEY, JSON.stringify({ title: 'x', teams: [{ id: 1 }] }))
@@ -141,8 +148,77 @@ assert.equal(store.getState().sortByRank, true)
 assert.equal(store.importState({ nope: 1 }), false)
 assert.equal(store.getState().title, 'X')
 
+// End show: a single top score is frozen for the audience page.
+assert.equal(store.getState().winner, null)
+assert.equal(store.revealWinner(), true)
+assert.deepEqual(store.getState().winner, { id: 'a', name: 'A', score: 1 })
+store.hideWinner()
+assert.equal(store.getState().winner, null)
+
+// A tie at the top blocks the reveal.
+store.addTeam('B')
+const bId = store.getState().teams[1].id
+store.addScore(bId, 1)
+assert.equal(store.revealWinner(), false)
+assert.equal(store.getState().winner, null)
+
+// With one clear leader the reveal succeeds and stores a snapshot.
+store.addScore('a', 2)
+assert.equal(store.revealWinner(), true)
+assert.deepEqual(store.getState().winner, { id: 'a', name: 'A', score: 3 })
+
+// The snapshot is frozen: later score changes do not rewrite it.
+store.addScore('a', 4)
+assert.deepEqual(store.getState().winner, { id: 'a', name: 'A', score: 3 })
+
+// Renaming the winner updates the frozen name on the audience screen.
+store.renameTeam('a', 'Alpha')
+assert.equal(store.getState().winner.name, 'Alpha')
+
+// The winner snapshot is persisted with the rest of the state.
+assert.equal(JSON.parse(data.get(KEY)).winner.name, 'Alpha')
+handlers.storage({ key: KEY })
+assert.equal(store.getState().winner.name, 'Alpha')
+
+// Reset scores ends the reveal, even when every score is already 0.
+store.resetScores()
+assert.equal(store.getState().winner, null)
+store.addScore('a', 5)
+assert.equal(store.revealWinner(), true)
+store.removeTeam('a')
+assert.equal(store.getState().winner, null)
+
+// A single team is a valid winner, even though the grid marks no leader.
+assert.equal(store.revealWinner(), true)
+assert.deepEqual(store.getState().winner, { id: bId, name: 'B', score: 0 })
+store.resetScores()
+assert.equal(store.getState().winner, null)
+
+// Importing a scoreboard always starts on the board, never on a winner screen.
+assert.equal(
+  store.importState({
+    title: 'Imported winner',
+    teams: [{ id: 'c', name: 'C', score: 5 }],
+    winner: { id: 'c', name: 'C', score: 5 },
+  }),
+  true,
+)
+assert.equal(store.getState().winner, null)
+assert.equal(
+  store.importState({ title: 'Bad winner', teams: [], winner: { id: 'c', name: 'C', score: 1.5 } }),
+  false,
+)
+assert.equal(store.getState().title, 'Imported winner')
+
+// A malformed stored winner rejects the whole payload, keeping the live state.
+data.set(KEY, JSON.stringify({ title: 'Bad tab', teams: [], winner: { id: 'x', score: 1 } }))
+handlers.storage({ key: KEY })
+assert.equal(store.getState().title, 'Imported winner')
+
 store.clearAll()
 assert.deepEqual(store.getState().teams, [])
+assert.equal(store.getState().winner, null)
+assert.equal(store.revealWinner(), false)
 
 console.log('store-check: all assertions passed')
 // The store opens a BroadcastChannel, which keeps Node's event loop alive.

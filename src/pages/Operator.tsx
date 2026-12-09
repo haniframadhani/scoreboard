@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useIconHover } from '@animateicons/react'
 import { MonitorIcon } from '@animateicons/react/lucide/monitor-icon'
 import { Trash2Icon } from '@animateicons/react/lucide/trash-2-icon'
+import { TrophyIcon } from '@animateicons/react/lucide/trophy-icon'
 import { UndoIcon } from '@animateicons/react/lucide/undo-icon'
 import {
   MAX_TEAMS,
@@ -9,10 +10,12 @@ import {
   addTeam,
   clearAll,
   getState,
+  hideWinner,
   importState,
   removeTeam,
   renameTeam,
   resetScores,
+  revealWinner,
   setSortByRank,
   setTitle,
   undoLastScore,
@@ -175,7 +178,7 @@ function TeamRow({
 }
 
 export default function Operator() {
-  const { title, teams, sortByRank } = useScoreboard()
+  const { title, teams, sortByRank, winner } = useScoreboard()
   const canUndo = useCanUndo()
   const [newName, setNewName] = useState('')
   const [showDataStatus, setShowDataStatus] = useState('')
@@ -183,6 +186,7 @@ export default function Operator() {
   const fileInput = useRef<HTMLInputElement>(null)
   const undoIcon = useIconHover()
   const screenIcon = useIconHover()
+  const trophyIcon = useIconHover()
   const atMax = teams.length >= MAX_TEAMS
 
   // Highest score, or null when every team is tied (including all zero).
@@ -190,6 +194,11 @@ export default function Operator() {
     teams.length === 0 || teams.every((team) => team.score === teams[0]!.score)
       ? null
       : Math.max(...teams.map((team) => team.score))
+
+  // Ending the show needs one clear winner; a tie at the top blocks it.
+  const topScore = teams.length === 0 ? null : Math.max(...teams.map((team) => team.score))
+  const topTeams = topScore === null ? [] : teams.filter((team) => team.score === topScore)
+  const uniqueLeader = topTeams.length === 1 ? topTeams[0] : undefined
 
   // Ctrl/Cmd+Z undoes the last score change; Alt+N jumps to the add-team field.
   useEffect(() => {
@@ -274,6 +283,36 @@ export default function Operator() {
             </button>
             <button
               type="button"
+              disabled={winner === null && uniqueLeader === undefined}
+              title={
+                winner !== null
+                  ? 'Return the audience screen to the scoreboard'
+                  : uniqueLeader === undefined
+                    ? 'A single leader is needed to end the show'
+                    : 'Reveal the winner on the audience screen'
+              }
+              {...trophyIcon.triggerProps}
+              onClick={() => {
+                if (winner !== null) {
+                  hideWinner()
+                  return
+                }
+                if (uniqueLeader === undefined) return
+                if (window.confirm(`End the show and reveal "${uniqueLeader.name}" as the winner?`)) {
+                  revealWinner()
+                }
+              }}
+              className={`${action} text-[17px] disabled:cursor-not-allowed disabled:opacity-50 ${
+                winner === null
+                  ? 'bg-orange text-ink hover:bg-orange/90 active:bg-orange/80'
+                  : 'bg-blue text-white hover:bg-blue/90 active:bg-blue/80'
+              }`}
+            >
+              <TrophyIcon ref={trophyIcon.ref} size={16} className="shrink-0" />
+              {winner === null ? 'End show' : 'Back to scoreboard'}
+            </button>
+            <button
+              type="button"
               {...screenIcon.triggerProps}
               onClick={openAudience}
               className={`${action} text-[17px] bg-blue text-white hover:bg-blue/90 active:bg-blue/80`}
@@ -281,6 +320,11 @@ export default function Operator() {
               <MonitorIcon ref={screenIcon.ref} size={16} className="shrink-0" />
               Open audience page
             </button>
+            {winner === null && teams.length > 0 && uniqueLeader === undefined ? (
+              <span className="font-body text-xs font-bold text-orange-deep">
+                A single leader is needed to end the show.
+              </span>
+            ) : null}
           </div>
         </div>
       </header>
@@ -427,6 +471,18 @@ export default function Operator() {
         </div>
 
         <section aria-label="Teams">
+          {winner !== null ? (
+            <div
+              role="status"
+              className="mb-7 flex items-start gap-3 rounded-2xl border-2 border-orange bg-orange-tint p-4"
+            >
+              <TrophyIcon aria-hidden="true" size={18} className="mt-0.5 shrink-0 text-orange-deep" />
+              <p className="font-body text-sm leading-5 font-bold text-ink">
+                <span className="text-orange-deep">Winner screen is live:</span> {winner.name} with{' '}
+                {winner.score} points. Score edits stay backstage until you choose Back to scoreboard.
+              </p>
+            </div>
+          ) : null}
           {teams.length === 0 ? (
             <p className="grid min-h-40 place-items-center rounded-2xl border-2 border-dashed border-line bg-bg p-8 text-center font-body text-muted">
               No teams yet. Add the first team on the left.

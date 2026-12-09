@@ -61,6 +61,25 @@ Grid of big score cards (max 4), not a list. Fixed positions in creation order; 
 - Cards stretch to fill the screen height under the title; the grid never scrolls. Spacing and type scale use `vmin`, so 16:9, 16:10 and 4:3 all fit.
 - Optional rank sorting (host toggle) slides cards to their new slots, keeping their own accent color. No controls of any kind.
 
+## End-show winner screen
+When the host ends the show, the audience page becomes a full-screen result instead of the grid. It is a snapshot of the winner at that moment, not a live card.
+
+```
+[ confetti strip: 8 accent bars across the top, rounded ]
+                    SHOW TITLE (blue, centered)
+
+                    [ trophy  WINNER ]   (yellow pill)
+                        TEAM NAME          (huge, ink, wraps)
+                        FINAL SCORE
+                            120            (orange-deep, huge)
+              That’s the show! Thanks for playing. (muted)
+```
+- Same eight-bar confetti strip and title as the scoreboard, then the result centered in the space below.
+- The yellow WINNER pill uses ink text (10.35:1); the name is ink on white; the score is `--orange-deep` (4.80:1). The trophy loops like the leader trophy.
+- Type uses `vmin` clamps, so 16:9, 16:10 and 4:3 fit without scrolling. A long name wraps inside the 4% safe margin instead of overflowing.
+- Five `canvas-confetti` explosions, 150 pieces each, half a second apart and launched from random points on screen. They are skipped under `prefers-reduced-motion`.
+- No controls. The host returns with **Back to scoreboard** on the operator page; score edits made while the result is up stay backstage until then.
+
 ## Operator page layout
 ```
 [ top bar: orange | blue split ]
@@ -93,6 +112,8 @@ Operator  [4 / 4 teams active]          [Undo last change] [Open audience page]
 - Score up: the card pops slightly with a green tint (about 0.9s).
 - Score down: the card shakes briefly (about 0.5s).
 - Leader change: a short confetti burst (about 1.2s) and a soft chime. The burst is skipped under `prefers-reduced-motion`; the chime is not motion and stays.
+- End show: five full-screen `canvas-confetti` explosions (150 pieces each, 500 ms apart) and `confetti.mp3` restarted on each burst. The explosions are skipped under `prefers-reduced-motion`; the sound stays.
+- The winner pill's trophy loops like the leader trophy. The winner panel pops in over 0.5s and stays still under `prefers-reduced-motion`.
 - Rank sorting: cards slide to their new slots (about 0.5s), skipped under `prefers-reduced-motion`.
 - The leader's trophy loops gently for as long as that card is leading. AnimateIcons plays a one-shot 0.8s animation, so the page re-triggers it every 0.8s; it stays still under `prefers-reduced-motion`.
 - Operator icons animate on hover only (undo, open audience, remove); nothing moves when the pointer is elsewhere.

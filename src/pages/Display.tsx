@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { TrophyIcon, type TrophyIconHandle } from '@animateicons/react/lucide/trophy-icon'
-import { useScoreboard, type Team } from '../store'
+import confetti from 'canvas-confetti'
+import { useScoreboard, type Team, type Winner } from '../store'
 
 /** One accent per creation slot, so a team keeps its color all show. */
 const ACCENTS = [
@@ -11,6 +12,22 @@ const ACCENTS = [
 ] as const
 
 const CONFETTI = ['bg-yellow', 'bg-pink', 'bg-green', 'bg-purple', 'bg-cyan', 'bg-coral', 'bg-orange', 'bg-blue']
+
+/** The same party palette as CSS variables, for canvas-confetti. */
+const PARTY_COLORS = [
+  '--color-yellow',
+  '--color-pink',
+  '--color-green',
+  '--color-purple',
+  '--color-cyan',
+  '--color-coral',
+  '--color-orange',
+  '--color-blue',
+] as const
+
+/** End-show celebration: five explosions, half a second apart. */
+const PARTY_BURSTS = 5
+const PARTY_BURST_MS = 500
 
 const SCORE_SIZE: Record<number, string> = {
   1: 'text-[clamp(5rem,30vmin,20rem)]',
@@ -53,7 +70,7 @@ function gridClass(count: number): string {
  * animation, so re-trigger it when it ends; the icon itself stays still under
  * prefers-reduced-motion.
  */
-function LeaderTrophy() {
+function LeaderTrophy({ size = 16 }: { size?: number }) {
   const trophy = useRef<TrophyIconHandle>(null)
 
   useEffect(() => {
@@ -64,7 +81,18 @@ function LeaderTrophy() {
     return () => clearInterval(id)
   }, [])
 
-  return <TrophyIcon ref={trophy} size={16} className="shrink-0" />
+  return <TrophyIcon ref={trophy} size={size} aria-hidden="true" className="shrink-0" />
+}
+
+/** The eight rounded accent bars across the top of every audience screen. */
+function ConfettiStrip() {
+  return (
+    <div className="flex w-full gap-[1.4vmin]" aria-hidden="true">
+      {CONFETTI.map((color) => (
+        <span key={color} className={`h-[1.2vmin] flex-1 rounded-full ${color}`} />
+      ))}
+    </div>
+  )
 }
 
 type CardProps = {
@@ -172,8 +200,51 @@ function LeaderBurst() {
   )
 }
 
+/** Full-screen result at the end of the show. The host returns with the operator button. */
+function WinnerScreen({ title, winner }: { title: string; winner: Winner }) {
+  return (
+    <div className="relative z-10 flex h-full min-h-0 flex-col">
+      <ConfettiStrip />
+
+      <h1 className="mt-[2.5vmin] text-center font-display text-[clamp(2rem,5.4vmin,6rem)] leading-none font-extrabold text-blue">
+        {title}
+      </h1>
+
+      <div className="flex min-h-0 flex-1 animate-winner-pop flex-col items-center justify-center gap-[2.4vmin] text-center motion-reduce:animate-none">
+        <div className="inline-flex items-center gap-[1.2vmin] rounded-full bg-yellow px-[2.6vmin] py-[1.15vmin] font-body text-[clamp(0.85rem,2vmin,1.6rem)] leading-none font-extrabold tracking-[0.28em] text-ink">
+          <LeaderTrophy size={22} />
+          WINNER
+        </div>
+        <p className="max-w-full font-display text-[clamp(3rem,11vmin,12rem)] leading-[0.9] font-extrabold break-words text-balance text-ink">
+          {winner.name}
+        </p>
+        <div className="flex flex-col items-center gap-[0.8vmin]">
+          <span className="font-body text-[clamp(0.85rem,1.9vmin,1.5rem)] font-extrabold tracking-[0.32em] text-muted uppercase">
+            Final score
+          </span>
+          <p className="font-display text-[clamp(5rem,23vmin,18rem)] leading-[0.78] font-extrabold tabular-nums text-orange-deep">
+            {winner.score}
+          </p>
+        </div>
+      </div>
+
+      <p className="text-center font-body text-[clamp(0.85rem,1.8vmin,1.4rem)] font-bold text-muted">
+        That’s the show! Thanks for playing.
+      </p>
+    </div>
+  )
+}
+
+function toggleFullscreen() {
+  if (document.fullscreenElement === null) {
+    void document.documentElement.requestFullscreen?.().catch(() => {})
+  } else {
+    void document.exitFullscreen?.().catch(() => {})
+  }
+}
+
 export default function Display() {
-  const { title, teams, sortByRank } = useScoreboard()
+  const { title, teams, sortByRank, winner } = useScoreboard()
   const top = leaderScore(teams)
   const [prevTeams, setPrevTeams] = useState(teams)
   const [flashes, setFlashes] = useState<Record<string, Flash>>({})
@@ -224,11 +295,7 @@ export default function Display() {
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.key.toLowerCase() !== 'f' || event.metaKey || event.ctrlKey || event.altKey) return
-      if (document.fullscreenElement === null) {
-        void document.documentElement.requestFullscreen?.().catch(() => {})
-      } else {
-        void document.exitFullscreen?.().catch(() => {})
-      }
+      toggleFullscreen()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
@@ -285,34 +352,50 @@ export default function Display() {
     }
   }, [])
 
-  // Load the leader-change chime lazily so a missing file cannot break the page.
+  // Load both bundled sounds lazily so a missing file cannot break the page.
   const audioRef = useRef<HTMLAudioElement | null>(null)
+  const partyAudioRef = useRef<HTMLAudioElement | null>(null)
 
   useEffect(() => {
-    const audio = new Audio(`${import.meta.env.BASE_URL}sounds/leader-change.wav`)
-    audio.preload = 'auto'
-    audio.volume = 0.45
+    const chime = new Audio(`${import.meta.env.BASE_URL}sounds/leader-change.wav`)
+    chime.preload = 'auto'
+    chime.volume = 0.45
+    const party = new Audio(`${import.meta.env.BASE_URL}sounds/confetti.mp3`)
+    party.preload = 'auto'
+    party.volume = 0.6
+
+    // Browsers may block audio until this window has had a gesture. Arm both
+    // players with a silent play so the first real celebration is not lost.
     let unlocked = false
-    // Browsers may block audio until a user gesture on this page.
-    const unlock = () => {
-      if (unlocked || !audio.paused) return
-      void audio
-        .play()
-        .then(() => {
-          audio.pause()
-          audio.currentTime = 0
-          unlocked = true
-        })
-        .catch(() => {})
+    function unlock() {
+      if (unlocked) return
+      unlocked = true
+      for (const audio of [chime, party]) {
+        if (!audio.paused) continue
+        audio.muted = true
+        void audio
+          .play()
+          .then(() => {
+            audio.pause()
+            audio.currentTime = 0
+          })
+          .catch(() => {})
+          .finally(() => {
+            audio.muted = false
+          })
+      }
     }
     window.addEventListener('pointerdown', unlock)
     window.addEventListener('keydown', unlock)
-    audioRef.current = audio
+    audioRef.current = chime
+    partyAudioRef.current = party
     return () => {
       window.removeEventListener('pointerdown', unlock)
       window.removeEventListener('keydown', unlock)
-      audio.pause()
+      chime.pause()
+      party.pause()
       audioRef.current = null
+      partyAudioRef.current = null
     }
   }, [])
 
@@ -327,6 +410,72 @@ export default function Display() {
     const timer = setTimeout(() => setBurst(0), 1700)
     return () => clearTimeout(timer)
   }, [burst])
+
+  // End show: five canvas-confetti explosions, half a second apart, with the
+  // pop sound restarted on each one. The canvas is cleared on the way back.
+  const winnerId = winner?.id ?? null
+  useEffect(() => {
+    const audio = partyAudioRef.current
+    const reduceMotion =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const styles = getComputedStyle(document.documentElement)
+    const colors = PARTY_COLORS.map((name) => styles.getPropertyValue(name).trim()).filter(
+      (color) => color !== '',
+    )
+
+    function burst() {
+      if (!reduceMotion) {
+        void confetti({
+          particleCount: 150,
+          spread: 360,
+          origin: { x: Math.random(), y: Math.random() - 0.2 },
+          colors,
+          disableForReducedMotion: true,
+          zIndex: 60,
+        })
+        // The library's canvas is decoration, not content.
+        document.querySelector('canvas')?.setAttribute('aria-hidden', 'true')
+      }
+      if (audio !== null) {
+        audio.currentTime = 0
+        void audio.play().catch(() => {})
+      }
+    }
+
+    let interval: ReturnType<typeof setInterval> | undefined
+
+    if (winnerId === null) {
+      if (audio !== null) {
+        audio.pause()
+        audio.currentTime = 0
+      }
+    } else {
+      burst()
+      // Under reduced motion the screen still gets one sound, but no movement.
+      if (!reduceMotion) {
+        let count = 1
+        interval = setInterval(() => {
+          if (count >= PARTY_BURSTS) {
+            clearInterval(interval)
+            interval = undefined
+            return
+          }
+          burst()
+          count += 1
+        }, PARTY_BURST_MS)
+      }
+    }
+
+    return () => {
+      if (interval !== undefined) clearInterval(interval)
+      confetti.reset()
+      if (audio !== null) {
+        audio.pause()
+        audio.currentTime = 0
+      }
+    }
+  }, [winnerId])
 
   // Move cards that change position (for example when sorting by rank).
   // FLIP: start from the old position, transition to the new one.
@@ -371,14 +520,24 @@ export default function Display() {
     })
   }
 
+  // The end-show result takes the whole screen; the host returns from the operator page.
+  if (winner !== null) {
+    return (
+      <main
+        onDoubleClick={toggleFullscreen}
+        className={`h-dvh overflow-hidden bg-bg px-[4.8vmin] pt-[3.2vmin] pb-[3.2vmin] font-body ${
+          cursorHidden ? 'cursor-none' : ''
+        }`}
+      >
+        <WinnerScreen title={title} winner={winner} />
+      </main>
+    )
+  }
+
   if (teams.length === 0) {
     return (
       <main className="flex h-dvh flex-col items-center justify-center gap-[3vmin] overflow-hidden bg-bg px-[4.8vmin] pt-[3.2vmin] pb-[3.2vmin] text-center font-body">
-        <div className="flex w-full gap-[1.4vmin]" aria-hidden="true">
-          {CONFETTI.map((color) => (
-            <span key={color} className={`h-[1.2vmin] flex-1 rounded-full ${color}`} />
-          ))}
-        </div>
+        <ConfettiStrip />
         <h1 className="font-display text-[clamp(2rem,6.2vmin,6rem)] leading-none font-extrabold text-blue">
           {title}
         </h1>
@@ -396,22 +555,12 @@ export default function Display() {
 
   return (
     <main
-      onDoubleClick={() => {
-        if (document.fullscreenElement === null) {
-          void document.documentElement.requestFullscreen?.().catch(() => {})
-        } else {
-          void document.exitFullscreen?.().catch(() => {})
-        }
-      }}
+      onDoubleClick={toggleFullscreen}
       className={`flex h-dvh flex-col overflow-hidden bg-bg px-[4.8vmin] pt-[3.2vmin] pb-[3.2vmin] font-body ${
         cursorHidden ? 'cursor-none' : ''
       }`}
     >
-      <div className="flex gap-[1.4vmin]" aria-hidden="true">
-        {CONFETTI.map((color) => (
-          <span key={color} className={`h-[1.2vmin] flex-1 rounded-full ${color}`} />
-        ))}
-      </div>
+      <ConfettiStrip />
 
       <h1 className="mt-[2.5vmin] text-center font-display text-[clamp(2rem,5.4vmin,6rem)] leading-none font-extrabold text-blue">
         {title}

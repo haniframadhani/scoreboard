@@ -3,15 +3,19 @@ import { useSyncExternalStore } from 'react'
 export const MAX_TEAMS = 4
 
 export type Team = { id: string; name: string; score: number } // integer, may be negative
+/** Frozen result of "End show". The display keeps this snapshot until the host goes back. */
+export type Winner = { id: string; name: string; score: number }
 export type State = {
   title: string
   teams: Team[]
   /** Audience grid sorted high score first. Off keeps creation order. */
   sortByRank: boolean
+  /** Winner snapshot while the show is closed, otherwise null. */
+  winner: Winner | null
 }
 
 const KEY = 'quiz-scoreboard:v1'
-const DEFAULT_STATE: State = { title: 'Quiz Show', teams: [], sortByRank: false }
+const DEFAULT_STATE: State = { title: 'Quiz Show', teams: [], sortByRank: false, winner: null }
 
 /**
  * Validates untrusted data (localStorage or an imported file) and returns a
@@ -36,7 +40,30 @@ function parseState(value: unknown): State | null {
     teams.push({ id: team.id, name: team.name, score: team.score })
   }
 
-  return { title: raw.title, teams, sortByRank: raw.sortByRank === true }
+  const winner = parseWinner(raw.winner)
+  if (winner === false) return null
+
+  return {
+    title: raw.title,
+    teams,
+    sortByRank: raw.sortByRank === true,
+    winner,
+  }
+}
+
+/**
+ * `winner` is optional so state saved before the end-show feature still loads.
+ * Missing or null means the show is still running; `false` means a winner field
+ * is present but malformed, which rejects the whole payload.
+ */
+function parseWinner(value: unknown): Winner | null | false {
+  if (value === undefined || value === null) return null
+  if (typeof value !== 'object') return false
+  const winner = value as Record<string, unknown>
+  if (typeof winner.id !== 'string' || winner.id === '') return false
+  if (typeof winner.name !== 'string' || winner.name.trim() === '') return false
+  if (typeof winner.score !== 'number' || !Number.isInteger(winner.score)) return false
+  return { id: winner.id, name: winner.name, score: winner.score }
 }
 
 /** Reads localStorage. Returns null when the payload is missing or not the right shape. */
@@ -149,7 +176,12 @@ export function addTeam(name: string) {
 export function removeTeam(id: string) {
   // A removed team cannot be restored by undo, so its history goes too.
   undoStack.length = 0
-  commit({ ...state, teams: state.teams.filter((team) => team.id !== id) })
+  commit({
+    ...state,
+    teams: state.teams.filter((team) => team.id !== id),
+    // Never leave the audience screen showing a team that no longer exists.
+    winner: state.winner?.id === id ? null : state.winner,
+  })
 }
 
 export function renameTeam(id: string, name: string) {
@@ -158,6 +190,8 @@ export function renameTeam(id: string, name: string) {
   commit({
     ...state,
     teams: state.teams.map((team) => (team.id === id ? { ...team, name: trimmed } : team)),
+    // A typo fix in the winner's name should reach the audience screen too.
+    winner: state.winner?.id === id ? { ...state.winner, name: trimmed } : state.winner,
   })
 }
 
@@ -180,9 +214,11 @@ export function resetScores() {
   const changed = state.teams
     .filter((team) => team.score !== 0)
     .map((team) => ({ id: team.id, previous: team.score }))
-  if (changed.length === 0) return
+  // A reset starts a new round, so an open winner screen is no longer valid
+  // even when every score is already 0.
+  if (changed.length === 0 && state.winner === null) return
   remember(changed)
-  commit({ ...state, teams: state.teams.map((team) => ({ ...team, score: 0 })) })
+  commit({ ...state, teams: state.teams.map((team) => ({ ...team, score: 0 })), winner: null })
 }
 
 /** Puts back the scores from the newest recorded change. Does nothing on an empty history. */
@@ -201,7 +237,27 @@ export function undoLastScore() {
 
 export function clearAll() {
   undoStack.length = 0
-  commit({ ...state, teams: [] })
+  commit({ ...state, teams: [], winner: null })
+}
+
+/**
+ * Ends the show with the single highest score and freezes that result for the
+ * audience page. Returns false when there are no teams or the top score is tied.
+ */
+export function revealWinner(): boolean {
+  if (state.teams.length === 0) return false
+  const top = Math.max(...state.teams.map((team) => team.score))
+  const leaders = state.teams.filter((team) => team.score === top)
+  if (leaders.length !== 1) return false
+  const team = leaders[0]!
+  commit({ ...state, winner: { id: team.id, name: team.name, score: team.score } })
+  return true
+}
+
+/** Returns the audience page to the scoreboard without changing any scores. */
+export function hideWinner() {
+  if (state.winner === null) return
+  commit({ ...state, winner: null })
 }
 
 /** Replaces the whole scoreboard from an untrusted file. Returns false when the shape is wrong. */
@@ -209,6 +265,7 @@ export function importState(value: unknown): boolean {
   const next = parseState(value)
   if (next === null) return false
   undoStack.length = 0
-  commit(next)
+  // An imported scoreboard starts a fresh show, never on a stale winner screen.
+  commit({ ...next, winner: null })
   return true
 }

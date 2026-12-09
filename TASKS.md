@@ -80,3 +80,12 @@ Follow `design.md`.
   - Export downloads `quiz-scoreboard-YYYY-MM-DD.json`. Import asks for confirmation, runs the file through the same type guard as `localStorage`, and reports success or "That file is not a valid scoreboard. Nothing was changed." Verified both paths in Playwright, including a bad file that left the state untouched.
 - [x] Keyboard shortcuts for the operator
   - `Ctrl`/`Cmd`+`Z` undo, `Alt`+`N` focus the add-team field; both shown in a hint line and on `aria-keyshortcuts`. Verified `Alt`+`N` focuses the name input.
+
+## Phase 4: End the show
+- [x] "End show" button on the operator page, with a confirmation, that reveals the winner on the audience page
+  - Header button between Undo and Open audience. Disabled with the hint "A single leader is needed to end the show" while the top score is tied, so a tie can never reach the screen. A solo team counts as a clear winner. While the winner is up the button reads "Back to scoreboard" and the page shows a banner explaining that score edits stay backstage.
+- [x] Full-screen winner takeover on the audience page
+  - Keeps the confetti strip and show title, then centers a yellow WINNER pill with the looping trophy, the winner's name and the final score in `--orange-deep`. The winning result is a frozen snapshot: score edits behind it do not change the stage until Back to scoreboard.
+- [x] Confetti explosions and `public/sounds/confetti.mp3` when the winner is revealed
+  - Five `canvas-confetti` bursts, 500 ms apart, 150 particles with `spread: 360` from a random origin, plus a 0.5s panel pop. The bundled mp3 restarts on each burst at volume 0.6 and stops on Back to scoreboard. Under `prefers-reduced-motion` no canvas is created and the pop is disabled, but one sound still plays.
+  - Verified in Playwright with the operator and display tabs: burst screenshots show the explosions, five unmuted mp3 plays after the gesture unlock, 0 canvases under reduced motion, Back removes the canvas and restores the four-card grid, confirmation text, tie blocking, winner survives a reload, frozen score while a backstage edit happens, long-name wrapping with no overflow, no scrolling at 1920×1080, 1366×768, 1024×768 and 3840×2160, no horizontal overflow on the operator page at 390px with 44px buttons, and no console errors. `npm run build`, `npm run lint` and `node scripts/store-check.mjs` pass.

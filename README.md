@@ -2,7 +2,7 @@
 
 A scoreboard for a live quiz show that runs on one laptop with no server. The host changes scores on an operator page, the audience watches a read-only grid on a projector or screen share, and both windows stay in sync inside the same browser.
 
-> **Status: Phases 1, 2 and 3 done.** Store, sync, operator page and audience page work, the Phase 2 styling from [`DESIGN.md`](DESIGN.md) is in, and the Phase 3 extras (rank sorting, undo, leader celebration, JSON export/import, operator shortcuts) are done. The one open item is the rehearsal on the real projector or monitor setup, which needs the show hardware.
+> **Status: Phases 1, 2 and 3 done, plus the end-show winner reveal.** Store, sync, operator page and audience page work, the Phase 2 styling from [`DESIGN.md`](DESIGN.md) is in, the Phase 3 extras (rank sorting, undo, leader celebration, JSON export/import, operator shortcuts) are done, and the host can now end the show on a full-screen winner screen with repeated confetti explosions and sound. The one open item is the rehearsal on the real projector or monitor setup, which needs the show hardware.
 
 ## Contents
 
@@ -29,8 +29,8 @@ Two pages, one state.
 
 | Page | Route | What it does |
 |---|---|---|
-| Operator | `#/operator` | Edit the show title, add and rename up to 4 teams or people, change scores, undo a score change, sort the audience grid by rank, export or import JSON, remove a team, reset scores, clear everything. Opens the audience window. |
-| Audience | `#/display` | Big read-only grid of score cards with ranks and a leader marker, confetti and a chime when the lead changes. No buttons, inputs or links. |
+| Operator | `#/operator` | Edit the show title, add and rename up to 4 teams or people, change scores, undo a score change, sort the audience grid by rank, export or import JSON, remove a team, reset scores, clear everything, and end the show on the winner screen. Opens the audience window. |
+| Audience | `#/display` | Big read-only grid of score cards with ranks and a leader marker, confetti and a chime when the lead changes, and a full-screen winner takeover with repeated confetti explosions and sound at the end. No buttons, inputs or links. |
 
 **Operator page**
 
@@ -43,6 +43,7 @@ Two pages, one state.
 - Remove, reset, clear and import ask for confirmation.
 - Export the scoreboard as a JSON file and import it back; malformed files are rejected without touching the current scores.
 - Keyboard shortcuts: `Ctrl`/`Cmd`+`Z` undo, `Alt`+`N` focus the add-team field.
+- "End show" asks for confirmation and reveals the winner on the audience page. It is disabled until one team has the highest score (a tie at the top blocks it). The button turns into "Back to scoreboard", which returns the audience window to the grid without changing any scores.
 - "Open audience page" opens the audience window with `window.open` and a fixed window name, so clicking it again reuses that window instead of opening another.
 - Empty state tells the host to add the first team.
 
@@ -55,6 +56,8 @@ Two pages, one state.
 - The highest score is marked as leader: accent border, crown or "1" badge, larger score. If every score is tied, including all zeros, no card is marked.
 - Score going up gives a brief green pop, score going down gives a short shake, so the room notices the change.
 - When the leader changes, a confetti burst and a short bundled chime celebrate it. The burst is skipped under `prefers-reduced-motion`.
+- "End show" replaces the grid with a full-screen winner screen: the title, a yellow WINNER pill with a trophy, the winner's name and final score, and five `canvas-confetti` explosions half a second apart. The bundled `confetti.mp3` restarts on each burst. The explosions are skipped under `prefers-reduced-motion`; the sound is not motion and still plays.
+- The winner screen is a frozen snapshot. Score edits on the operator page stay backstage until the host presses Back to scoreboard, so nothing changes on stage by accident.
 - `F` or a double click toggles fullscreen. There is no visible fullscreen button.
 - The mouse cursor hides after about 2 seconds without movement.
 - Screen Wake Lock keeps the display awake where the browser supports it, and fails silently where it does not.
@@ -101,8 +104,9 @@ Both ports are pinned in `vite.config.ts` with `strictPort: true` (dev 5173, pre
 3. Press **Open audience page**. Use that button instead of typing the address, so both windows share one origin.
 4. Move the audience window to the second monitor or projector, or share that window from Zoom, Meet or OBS.
 5. Press `F` or double click the audience page for fullscreen. Leave the operator window on the laptop screen.
-6. Press `F` once after the audience window is focused: that first keypress is also what lets the browser play the leader-change chime.
-7. Optional safety net: press **Export JSON** before the show starts and keep the file. **Import JSON** restores it if the scores ever get cleared.
+6. Press `F` once after the audience window is focused: that first keypress is also what lets the browser play the leader-change chime and the end-show confetti sound.
+7. At the end, press **End show** and confirm. The audience screen switches to the winner with repeated confetti explosions and sound. **Back to scoreboard** returns it to the grid, for example if a score needs a correction.
+8. Optional safety net: press **Export JSON** before the show starts and keep the file. **Import JSON** restores it if the scores ever get cleared.
 
 ## Routes
 
@@ -159,7 +163,7 @@ These are by design for the intended setup, not bugs.
 | `npm run build` | `tsc -b && vite build` | Type check, then build to `dist/` |
 | `npm run lint` | `oxlint` | Lint the whole project, including `scripts/*.mjs` |
 | `npm run preview` | `vite preview` | Serve the built `dist/` locally |
-| `node scripts/store-check.mjs` | — | Assert-based self-check for the store (persistence, type guard, actions, sync, undo, import) |
+| `node scripts/store-check.mjs` | — | Assert-based self-check for the store (persistence, type guard, actions, sync, undo, import, end show) |
 | `node scripts/make-chime.mjs` | — | Regenerate `public/sounds/leader-change.wav` (only needed if the chime changes) |
 | `npm run prepare` | `husky` | Install the git hooks; runs automatically after `npm install` / `bun install` |
 
@@ -177,7 +181,7 @@ These are by design for the intended setup, not bugs.
 │       ├── Operator.tsx    # operator page
 │       └── Display.tsx     # audience page
 ├── public/                 # favicon.svg
-│   └── sounds/             # leader-change.wav, the bundled leader-change chime
+│   └── sounds/             # leader-change.wav and confetti.mp3, both bundled
 ├── scripts/
 │   ├── store-check.mjs        # assert-based self-check for src/store.ts
 │   ├── make-chime.mjs         # generates public/sounds/leader-change.wav
@@ -264,15 +268,15 @@ Styling is Tailwind CSS utility classes, with no plain CSS, no CSS modules and n
 - Text contrast is checked against WCAG AA. White on blue, purple and pink passes; white on orange, green, yellow and cyan does not, so those fills use ink.
 - Fonts ship inside the repo as `@fontsource/baloo-2` and `@fontsource/nunito`, loaded from `node_modules` and bundled into `dist/assets` by Vite at build time. The CSS stacks end with a system font fallback. Nothing is fetched from a font CDN.
 
-Runtime dependencies are `react`, `react-dom`, `@fontsource/baloo-2` and `@fontsource/nunito`. Everything else, including `tailwindcss` and `@tailwindcss/vite`, is dev tooling.
+Runtime dependencies are `react`, `react-dom`, `@fontsource/baloo-2`, `@fontsource/nunito`, `@animateicons/react` and `canvas-confetti`. Everything else, including `tailwindcss` and `@tailwindcss/vite`, is dev tooling.
 
 ## Offline and local only
 
 The app is never hosted or deployed. These rules apply to it:
 
 - No CDN scripts, no Google Fonts links, no analytics, no remote images, no API calls.
-- Fonts, images and the leader-change chime are bundled in the repo.
-- The built app makes no network requests at runtime. The chime and the export/import files are all local.
+- Fonts, images and the two sounds (`leader-change.wav`, `confetti.mp3`) are bundled in the repo.
+- The built app makes no network requests at runtime. The sounds and the export/import files are all local.
 
 The agent tooling (MCP servers and skills) does use the network, but that is development time only and has nothing to do with the app at runtime.
 
@@ -327,7 +331,7 @@ Never install Python packages globally. Run the pixel scripts with `.venv/bin/py
 | Changes appear on one window only | A private window, a second browser, or two operator tabs. Use two normal windows of one profile, with a single operator tab. |
 | Vite exits with "Port 5173/4173 is already in use" | The port is pinned with `strictPort` so the origin never changes. Free the port or change it in `vite.config.ts`. |
 | Scores are gone | Site data was cleared for that origin, or a different browser profile is open. |
-| The chime is silent on the audience page | Browsers block audio until that window has had a click or keypress. Press `F` once on the audience page to arm it. The confetti and the scores still work. |
+| The sounds are silent on the audience page | Browsers block audio until that window has had a click or keypress. Press `F` once on the audience page to arm both the leader-change chime and the end-show confetti sound. The confetti and the scores still work. |
 | Undo is greyed out | Undo only covers score changes in this tab. It clears after a change from another tab, removing a team, clearing all teams or an import. |
 | A commit is blocked by `pre-commit` | Run `npm run lint` and `npm run build` yourself, fix the reported error, then commit again. |
 | A commit is rejected by `commit-msg` | The message does not match `<type>[(scope)][!]: <description>`. The hook prints the exact reason and a link to the spec. |
@@ -342,6 +346,7 @@ Work runs in the order set by [`TASKS.md`](TASKS.md):
 1. **Phase 1:** project setup, store and sync, operator page, audience page, manual verification. Done.
 2. **Phase 2:** styling and show feel from [`DESIGN.md`](DESIGN.md), including the score animations, fullscreen, cursor hiding, wake lock and display checks at 1080p and 4K. Done except the rehearsal on the real projector or monitor.
 3. **Phase 3:** optional extras: rank sorting, undo, confetti and chime on a leader change, JSON export and import, operator keyboard shortcuts. Done.
+4. **End show:** full-screen winner reveal with repeated confetti explosions and sound, blocked on a tie, reversible with Back to scoreboard. Done.
 
 ## License
 
