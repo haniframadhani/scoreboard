@@ -1,21 +1,22 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { TrophyIcon, type TrophyIconHandle } from '@animateicons/react/lucide/trophy-icon'
 import { useScoreboard, type Team } from '../store'
 
 /** One accent per creation slot, so a team keeps its color all show. */
 const ACCENTS = [
-  { edge: 'border-t-yellow', badge: 'bg-yellow text-ink' },
-  { edge: 'border-t-pink', badge: 'bg-pink text-white' },
-  { edge: 'border-t-purple', badge: 'bg-purple text-white' },
-  { edge: 'border-t-cyan', badge: 'bg-cyan text-ink' },
+  { bar: 'bg-yellow', badge: 'bg-yellow text-ink' },
+  { bar: 'bg-pink', badge: 'bg-pink text-white' },
+  { bar: 'bg-purple', badge: 'bg-purple text-white' },
+  { bar: 'bg-cyan', badge: 'bg-cyan text-ink' },
 ] as const
 
 const CONFETTI = ['bg-yellow', 'bg-pink', 'bg-green', 'bg-purple', 'bg-cyan', 'bg-coral', 'bg-orange', 'bg-blue']
 
 const SCORE_SIZE: Record<number, string> = {
-  1: 'text-[clamp(5rem,30vmin,16rem)]',
-  2: 'text-[clamp(4rem,22vmin,12rem)]',
-  3: 'text-[clamp(3.5rem,16vmin,9rem)]',
-  4: 'text-[clamp(2.75rem,12vmin,7rem)]',
+  1: 'text-[clamp(5rem,30vmin,20rem)]',
+  2: 'text-[clamp(4rem,21vmin,16rem)]',
+  3: 'text-[clamp(3.5rem,16vmin,13rem)]',
+  4: 'text-[clamp(2.75rem,12.5vmin,14rem)]',
 }
 
 type Flash = { dir: 'up' | 'down'; seq: number }
@@ -47,6 +48,25 @@ function gridClass(count: number): string {
   return 'grid-cols-1 sm:grid-cols-2'
 }
 
+/**
+ * The leader trophy loops forever. The package only plays a one-shot 0.8 s
+ * animation, so re-trigger it when it ends; the icon itself stays still under
+ * prefers-reduced-motion.
+ */
+function LeaderTrophy() {
+  const trophy = useRef<TrophyIconHandle>(null)
+
+  useEffect(() => {
+    const handle = trophy.current
+    if (handle === null) return
+    handle.startAnimation()
+    const id = setInterval(() => handle.startAnimation(), 2000)
+    return () => clearInterval(id)
+  }, [])
+
+  return <TrophyIcon ref={trophy} size={16} className="shrink-0" />
+}
+
 type CardProps = {
   team: Team
   /** Creation index, so the team keeps its accent color. */
@@ -59,7 +79,7 @@ type CardProps = {
 }
 
 function Card({ team, slot, rank, isLeader, flash, scoreSize, onFlashEnd }: CardProps) {
-  const accent = ACCENTS[slot % ACCENTS.length]
+  const accent = ACCENTS[slot % ACCENTS.length]!
   const motion = flash
     ? flash.dir === 'up'
       ? 'animate-score-up motion-reduce:animate-none'
@@ -70,24 +90,36 @@ function Card({ team, slot, rank, isLeader, flash, scoreSize, onFlashEnd }: Card
     <article
       key={`${team.id}:${flash?.seq ?? 0}`}
       onAnimationEnd={() => onFlashEnd(team.id)}
-      className={`relative flex w-full min-h-0 flex-col items-center justify-center overflow-hidden rounded-[1.5vmin] p-[2.5vmin] ${
-        isLeader ? 'border-[0.6vmin] border-orange bg-orange/20' : `border-2 border-line border-t-[0.8vmin] ${accent.edge}`
+      className={`relative flex h-full w-full min-h-0 flex-col items-center justify-center overflow-hidden rounded-[2.2vmin] border-2 p-[3vmin] ${
+        isLeader ? 'border-orange bg-orange-tint' : 'border-line bg-bg'
       } ${motion}`}
     >
-      <span
-        aria-label={isLeader ? `Rank ${rank}, leader` : `Rank ${rank}`}
-        className={`absolute top-[2.5vmin] left-[2.5vmin] flex aspect-square h-[clamp(2.5rem,7vmin,5rem)] items-center justify-center rounded-full font-display text-[clamp(1.25rem,4vmin,2.75rem)] font-extrabold ${accent.badge}`}
-      >
-        {rank}
-        {isLeader ? <span aria-hidden="true">★</span> : null}
-      </span>
-      <div className="flex w-full min-w-0 flex-col items-center justify-center gap-[2vmin]">
-        <h2 className="max-w-full text-center font-display text-[clamp(1.6rem,3.6vmin,2.5rem)] font-extrabold text-balance break-words text-ink">
+      <span aria-hidden="true" className={`absolute inset-x-0 top-0 h-[1vmin] ${accent.bar}`} />
+
+      {isLeader ? (
+        <div
+          aria-label={`Rank ${rank}, leader`}
+          className="absolute top-[3.1vmin] left-[2.2vmin] inline-flex items-center gap-[0.8vmin] rounded-full bg-yellow px-[1.6vmin] py-[0.85vmin] font-body text-[clamp(0.7rem,1.45vmin,1.1rem)] leading-none font-extrabold tracking-wide text-ink"
+        >
+          <LeaderTrophy />
+          1st · LEADER
+        </div>
+      ) : (
+        <span
+          aria-label={`Rank ${rank}`}
+          className={`absolute top-[3.1vmin] left-[2.2vmin] flex size-[clamp(2.25rem,4.6vmin,3.5rem)] items-center justify-center rounded-full font-display text-[clamp(1.05rem,2.4vmin,1.9rem)] font-extrabold ${accent.badge}`}
+        >
+          {rank}
+        </span>
+      )}
+
+      <div className="flex w-full min-w-0 flex-col items-center justify-center gap-[2.1vmin] pt-[3.3vmin]">
+        <h2 className="max-w-full text-center font-display text-[clamp(1.5rem,3.9vmin,4.5rem)] leading-none font-extrabold break-words text-balance text-ink">
           {team.name}
         </h2>
         <p
-          className={`font-display font-extrabold leading-[0.9] tabular-nums ${
-            isLeader ? 'scale-110 text-orange-deep' : 'text-blue'
+          className={`font-display font-extrabold leading-[0.85] tabular-nums ${
+            isLeader ? 'text-orange-deep' : 'text-blue'
           } ${scoreSize}`}
         >
           {team.score}
@@ -341,13 +373,13 @@ export default function Display() {
 
   if (teams.length === 0) {
     return (
-      <main className="flex min-h-dvh flex-col items-center justify-center gap-[3vmin] bg-bg p-[4vmin] text-center font-body">
-        <div className="flex w-full gap-[1vmin]" aria-hidden="true">
+      <main className="flex h-dvh flex-col items-center justify-center gap-[3vmin] overflow-hidden bg-bg px-[4.8vmin] pt-[3.2vmin] pb-[3.2vmin] text-center font-body">
+        <div className="flex w-full gap-[1.4vmin]" aria-hidden="true">
           {CONFETTI.map((color) => (
-            <span key={color} className={`h-[1.5vmin] flex-1 rounded-full ${color}`} />
+            <span key={color} className={`h-[1.2vmin] flex-1 rounded-full ${color}`} />
           ))}
         </div>
-        <h1 className="font-display text-[clamp(2rem,5vmin,4.5rem)] font-extrabold text-blue">
+        <h1 className="font-display text-[clamp(2rem,6.2vmin,6rem)] leading-none font-extrabold text-blue">
           {title}
         </h1>
         <p className="font-display text-[clamp(1.5rem,3.5vmin,2.5rem)] font-bold text-ink">
@@ -371,21 +403,24 @@ export default function Display() {
           void document.exitFullscreen?.().catch(() => {})
         }
       }}
-      className={`flex h-dvh flex-col gap-[2.5vmin] overflow-hidden bg-bg p-[4vmin] font-body ${
+      className={`flex h-dvh flex-col overflow-hidden bg-bg px-[4.8vmin] pt-[3.2vmin] pb-[3.2vmin] font-body ${
         cursorHidden ? 'cursor-none' : ''
       }`}
     >
-      <div className="flex gap-[1vmin]" aria-hidden="true">
+      <div className="flex gap-[1.4vmin]" aria-hidden="true">
         {CONFETTI.map((color) => (
-          <span key={color} className={`h-[1.5vmin] flex-1 rounded-full ${color}`} />
+          <span key={color} className={`h-[1.2vmin] flex-1 rounded-full ${color}`} />
         ))}
       </div>
 
-      <h1 className="text-center font-display text-[clamp(2rem,5vmin,4.5rem)] font-extrabold text-blue">
+      <h1 className="mt-[2.5vmin] text-center font-display text-[clamp(2rem,5.4vmin,6rem)] leading-none font-extrabold text-blue">
         {title}
       </h1>
 
-      <section className={`grid min-h-0 flex-1 gap-[2vmin] ${gridClass(teams.length)}`} aria-label="Scoreboard">
+      <section
+        className={`mt-[2.9vmin] grid min-h-0 flex-1 gap-x-[2.8vmin] gap-y-[2.35vmin] ${gridClass(teams.length)}`}
+        aria-label="Scoreboard"
+      >
         {ordered.map((team) => (
           <div key={team.id} ref={(node) => registerCard(team.id, node)} className="flex min-h-0">
             <Card

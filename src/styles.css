@@ -4,8 +4,12 @@
 @theme {
   --color-orange: #f47920;
   --color-orange-deep: #b8560f; /* text-safe orange, see contrast note in DESIGN.md */
+  --color-orange-tint: #ffede5; /* leader card wash */
   --color-blue: #1268b3;
+  --color-blue-tint: #eaf1ff; /* team-count pill and score chip */
   --color-bg: #ffffff;
+  --color-surface: #f6f8fa; /* operator page and field background */
+  --color-muted: #475569; /* secondary copy, icons */
   --color-ink: #1b2430;
   --color-line: #e6e9ee;
   --color-yellow: #ffcc00;

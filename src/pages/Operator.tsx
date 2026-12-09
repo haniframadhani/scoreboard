@@ -1,4 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
+import { useIconHover } from '@animateicons/react'
+import { MonitorIcon } from '@animateicons/react/lucide/monitor-icon'
+import { Trash2Icon } from '@animateicons/react/lucide/trash-2-icon'
+import { UndoIcon } from '@animateicons/react/lucide/undo-icon'
 import {
   MAX_TEAMS,
   addScore,
@@ -19,10 +23,20 @@ import {
 const AUDIENCE_WINDOW = 'quiz-scoreboard-audience'
 const PRESETS = [-10, -5, -1, +1, +5, +10]
 
+/** One accent per creation slot: yellow, pink, purple, cyan. */
+const BADGES = [
+  'bg-yellow text-ink',
+  'bg-pink text-white',
+  'bg-purple text-white',
+  'bg-cyan text-ink',
+] as const
+
+const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue'
 const field =
-  'rounded-lg border border-line bg-bg px-3 py-2.5 font-body text-ink focus-visible:border-blue focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue'
+  `h-10 w-full rounded-lg border-2 border-line bg-bg px-3 font-body text-base text-ink outline-none transition-colors placeholder:text-muted/70 focus-visible:border-blue ${focusRing}`
 const action =
-  'min-h-11 rounded-lg px-4 py-2.5 font-body font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue'
+  `inline-flex h-11 items-center justify-center gap-2 rounded-lg px-4 font-body font-bold transition-colors ${focusRing}`
+const secondary = `${action} border-2 border-line bg-bg text-ink hover:bg-surface active:bg-line/60`
 
 function openAudience() {
   const url = `${window.location.pathname}#/display`
@@ -35,15 +49,19 @@ function TeamRow({
   index,
   name,
   score,
+  isLeader,
 }: {
   id: string
   index: number
   name: string
   score: number
+  isLeader: boolean
 }) {
   const [draftName, setDraftName] = useState(name)
   const [amount, setAmount] = useState('')
-  const edge = index % 2 === 0 ? 'border-l-orange' : 'border-l-blue'
+  const trash = useIconHover()
+  const badge = BADGES[index % BADGES.length]!
+  const edge = index % 2 === 0 ? 'bg-orange' : 'bg-blue'
 
   function commitName() {
     if (draftName.trim() === '') setDraftName(name)
@@ -58,15 +76,20 @@ function TeamRow({
   }
 
   return (
-    <li
-      className={`flex flex-col gap-3 rounded-xl border border-l-[0.4rem] ${edge} border-line bg-bg p-4`}
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <label className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="font-body text-xs font-bold tracking-wide text-ink/70">Team name</span>
+    <li className="relative overflow-hidden rounded-2xl border-2 border-line bg-bg shadow-sm">
+      <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-1.5 ${edge}`} />
+
+      <div className="flex flex-col gap-4 py-[1.1875rem] pr-5 pl-6">
+        <div className="flex items-center gap-2">
+          <span
+            className={`flex size-9 shrink-0 items-center justify-center rounded-full font-display text-lg font-extrabold ${badge}`}
+          >
+            {index + 1}
+          </span>
+
           <input
-            aria-label="Team name"
-            className={`${field} min-w-0 text-lg font-bold`}
+            aria-label={`Team name: ${name}`}
+            className="h-11 min-w-0 flex-1 rounded-lg bg-surface px-3 font-body text-lg font-bold text-ink outline-none transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue"
             value={draftName}
             onChange={(e) => setDraftName(e.target.value)}
             onBlur={commitName}
@@ -74,42 +97,55 @@ function TeamRow({
               if (e.key === 'Enter') commitName()
             }}
           />
-        </label>
-        <div className="flex flex-col items-end gap-1">
-          <span className="font-body text-xs font-bold tracking-wide text-ink/70">Score</span>
+
           <output
             aria-label="Current score"
-            className="font-display min-w-[4.5rem] rounded-lg border border-line bg-line/40 px-4 py-1 text-right text-3xl font-extrabold tabular-nums text-blue"
+            className={`flex h-11 min-w-[4.125rem] shrink-0 -ml-1.5 items-center justify-center rounded-lg border-2 px-2 font-display text-[2rem] leading-none font-extrabold tabular-nums ${
+              isLeader
+                ? 'border-orange bg-orange-tint text-orange-deep'
+                : 'border-transparent bg-blue-tint text-blue'
+            }`}
           >
             {score}
           </output>
+
+          <button
+            type="button"
+            aria-label={`Remove ${name}`}
+            title="Remove team"
+            {...trash.triggerProps}
+            onClick={() => {
+              if (window.confirm(`Remove "${name}"?`)) removeTeam(id)
+            }}
+            className={`${secondary} size-11 shrink-0 px-0 text-muted hover:text-coral`}
+          >
+            <Trash2Icon ref={trash.ref} size={16} className="shrink-0" />
+          </button>
         </div>
-      </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        {PRESETS.map((delta) => {
-          const up = delta > 0
-          return (
-            <button
-              key={delta}
-              type="button"
-              aria-label={`${delta > 0 ? 'Add' : 'Subtract'} ${Math.abs(delta)}`}
-              onClick={() => addScore(id, delta)}
-              className={`${action} min-w-14 text-lg text-ink ${
-                up
-                  ? 'bg-green hover:bg-green/80 active:bg-green/70'
-                  : 'bg-coral hover:bg-coral/80 active:bg-coral/70'
-              }`}
-            >
-              {delta > 0 ? `+${delta}` : delta}
-            </button>
-          )
-        })}
+        <div className="grid grid-cols-6 gap-2">
+          {PRESETS.map((delta) => {
+            const up = delta > 0
+            return (
+              <button
+                key={delta}
+                type="button"
+                aria-label={`${up ? 'Add' : 'Subtract'} ${Math.abs(delta)}`}
+                onClick={() => addScore(id, delta)}
+                className={`h-11 rounded-lg font-body text-base font-bold text-ink transition-colors ${focusRing} ${
+                  up ? 'bg-green hover:bg-green/85 active:bg-green/75' : 'bg-coral hover:bg-coral/85 active:bg-coral/75'
+                }`}
+              >
+                {up ? `+${delta}` : delta}
+              </button>
+            )
+          })}
+        </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex gap-2">
           <input
             aria-label="Custom amount"
-            className={`${field} w-24 text-right tabular-nums`}
+            className={`${field} h-11 min-w-0 flex-1`}
             inputMode="numeric"
             placeholder="Amount"
             value={amount}
@@ -121,28 +157,18 @@ function TeamRow({
           <button
             type="button"
             onClick={() => applyCustom(1)}
-            className={`${action} bg-green text-ink hover:bg-green/80 active:bg-green/70`}
+            className={`${action} shrink-0 bg-green text-sm text-ink hover:bg-green/85 active:bg-green/75`}
           >
             Add
           </button>
           <button
             type="button"
             onClick={() => applyCustom(-1)}
-            className={`${action} bg-coral text-ink hover:bg-coral/80 active:bg-coral/70`}
+            className={`${action} shrink-0 bg-coral text-sm text-ink hover:bg-coral/85 active:bg-coral/75`}
           >
             Subtract
           </button>
         </div>
-
-        <button
-          type="button"
-          onClick={() => {
-            if (window.confirm(`Remove "${name}"?`)) removeTeam(id)
-          }}
-          className={`${action} border border-line text-ink hover:bg-line/60 active:bg-line`}
-        >
-          Remove
-        </button>
       </div>
     </li>
   )
@@ -155,7 +181,15 @@ export default function Operator() {
   const [showDataStatus, setShowDataStatus] = useState('')
   const nameInput = useRef<HTMLInputElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
+  const undoIcon = useIconHover()
+  const screenIcon = useIconHover()
   const atMax = teams.length >= MAX_TEAMS
+
+  // Highest score, or null when every team is tied (including all zero).
+  const top =
+    teams.length === 0 || teams.every((team) => team.score === teams[0]!.score)
+      ? null
+      : Math.max(...teams.map((team) => team.score))
 
   // Ctrl/Cmd+Z undoes the last score change; Alt+N jumps to the add-team field.
   useEffect(() => {
@@ -209,185 +243,209 @@ export default function Operator() {
   }
 
   return (
-    <div className="flex min-h-dvh flex-col bg-bg font-body text-ink">
-      <div className="flex h-2" aria-hidden="true">
+    <div className="min-h-dvh bg-surface font-body text-ink">
+      <div className="flex h-1.5" aria-hidden="true">
         <span className="flex-1 bg-orange" />
         <span className="flex-1 bg-blue" />
       </div>
 
-      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 p-4 sm:p-6">
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
-          <h1 className="font-display text-3xl font-extrabold text-orange-deep">Operator</h1>
-          <button
-            type="button"
-            onClick={openAudience}
-            className={`${action} bg-blue text-white hover:bg-blue/90 active:bg-blue/80`}
-          >
-            Open audience page
-          </button>
-        </header>
+      <header className="border-b-2 border-line bg-bg">
+        <div className="mx-auto flex w-full max-w-[79rem] flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="font-display text-[2rem] leading-none font-extrabold text-orange-deep">
+              Operator
+            </h1>
+            <span className="rounded-full bg-blue-tint px-3 py-[0.3125rem] font-body text-sm leading-none font-bold text-blue">
+              {teams.length} / {MAX_TEAMS} teams active
+            </span>
+          </div>
 
-        <label className="flex flex-col gap-1">
-          <span className="font-body text-xs font-bold tracking-wide text-ink/70">Show title</span>
-          <input
-            aria-label="Show title"
-            className={`${field} text-lg font-bold`}
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-          />
-        </label>
-
-        <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-line bg-line/30 p-3">
-          <input
-            type="checkbox"
-            checked={sortByRank}
-            onChange={(e) => setSortByRank(e.target.checked)}
-            className="h-5 w-5 accent-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
-          />
-          <span className="font-body font-bold text-ink">Sort audience grid by rank</span>
-        </label>
-
-        <form
-          onSubmit={(e) => {
-            e.preventDefault()
-            addTeam(newName)
-            setNewName('')
-          }}
-          className="flex flex-col gap-2 rounded-xl border border-line bg-line/30 p-3"
-        >
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-            <label className="flex min-w-0 flex-1 flex-col gap-1">
-              <span className="font-body text-xs font-bold tracking-wide text-ink/70">
-                Team or person name
-              </span>
-              <input
-                aria-label="Team or person name"
-                aria-keyshortcuts="Alt+N"
-                className={field}
-                disabled={atMax}
-                placeholder="e.g. The Blue Barracudas"
-                ref={nameInput}
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-              />
-            </label>
+          <div className="flex flex-wrap items-center gap-3">
             <button
-              type="submit"
-              disabled={atMax}
-              className={`${action} bg-orange text-ink hover:bg-orange/90 active:bg-orange/80 disabled:bg-line disabled:text-ink/50`}
+              type="button"
+              disabled={!canUndo}
+              aria-keyshortcuts="Control+Z Meta+Z"
+              {...undoIcon.triggerProps}
+              onClick={undoLastScore}
+              className={`${secondary} text-base disabled:cursor-not-allowed disabled:opacity-50`}
             >
-              Add team
+              <UndoIcon ref={undoIcon.ref} size={16} className="shrink-0" />
+              Undo last change
+            </button>
+            <button
+              type="button"
+              {...screenIcon.triggerProps}
+              onClick={openAudience}
+              className={`${action} text-[17px] bg-blue text-white hover:bg-blue/90 active:bg-blue/80`}
+            >
+              <MonitorIcon ref={screenIcon.ref} size={16} className="shrink-0" />
+              Open audience page
             </button>
           </div>
-          {atMax ? (
-            <p className="font-body text-sm font-bold text-orange-deep">
-              Maximum of {MAX_TEAMS} teams reached
-            </p>
-          ) : null}
-        </form>
+        </div>
+      </header>
 
-        {teams.length === 0 ? (
-          <p className="rounded-xl border-2 border-dashed border-line p-8 text-center font-body text-ink">
-            No teams yet. Add the first team above.
-          </p>
-        ) : (
-          <ul className="flex flex-col gap-3">
-            {teams.map((team, index) => (
-              <TeamRow
-                key={team.id}
-                id={team.id}
-                index={index}
-                name={team.name}
-                score={team.score}
+      <main className="mx-auto grid w-full max-w-[79rem] gap-7 px-4 py-[1.625rem] sm:px-6 lg:grid-cols-[24rem_minmax(0,1fr)] lg:items-start lg:gap-8">
+        <div className="flex flex-col gap-7">
+          <section className="rounded-2xl border-2 border-line bg-bg p-5 shadow-sm">
+            <label className="flex flex-col gap-1.5">
+              <span className="font-body text-sm leading-none font-bold text-muted">Show title</span>
+              <input
+                aria-label="Show title"
+                className={`${field} font-semibold`}
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
               />
-            ))}
-          </ul>
-        )}
+            </label>
 
-        <section className="flex flex-col gap-2 rounded-xl border border-line bg-line/30 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="font-display text-xl font-extrabold text-orange-deep">Show data</h2>
-            <div className="flex flex-wrap gap-2">
+            <label className="mt-5 flex h-11 cursor-pointer items-center gap-3 rounded-lg bg-surface px-4">
+              <input
+                type="checkbox"
+                checked={sortByRank}
+                onChange={(e) => setSortByRank(e.target.checked)}
+                className={`size-[1.125rem] shrink-0 appearance-none rounded-full border-2 border-[#cbd5e1] bg-bg checked:border-blue checked:bg-blue ${focusRing}`}
+              />
+              <span className="font-body text-sm font-bold text-ink">Sort audience grid by rank</span>
+            </label>
+          </section>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              addTeam(newName)
+              setNewName('')
+            }}
+            className="rounded-2xl border-2 border-line bg-bg p-5 shadow-sm"
+          >
+            <label className="flex flex-col gap-2">
+              <span className="font-body text-sm leading-none font-bold text-muted">Team or person name</span>
+              <span className="flex gap-2.5">
+                <input
+                  aria-label="Team or person name"
+                  aria-keyshortcuts="Alt+N"
+                  className={`${field} h-10 min-w-0 flex-1`}
+                  disabled={atMax}
+                  placeholder="e.g. The Blue Barracudas"
+                  ref={nameInput}
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                />
+                <button
+                  type="submit"
+                  disabled={atMax}
+                  className={`${action} shrink-0 px-5 text-sm ${
+                    atMax
+                      ? 'cursor-not-allowed bg-[#f2f4f6] text-[#9f9f9f]'
+                      : 'bg-orange text-ink hover:bg-orange/90 active:bg-orange/80'
+                  }`}
+                >
+                  Add team
+                </button>
+              </span>
+            </label>
+            {atMax ? (
+              <p className="mt-2 font-body text-sm font-bold text-orange-deep">
+                Maximum of {MAX_TEAMS} teams reached
+              </p>
+            ) : null}
+          </form>
+
+          <section className="rounded-2xl border-2 border-line bg-bg p-5 shadow-sm">
+            <h2 className="font-display text-xl leading-tight font-extrabold text-orange-deep">Show data</h2>
+            <p className="mt-1 font-body text-sm leading-5 text-muted">
+              Export saves the title, teams, and scores as JSON. Import replaces everything.
+            </p>
+            {showDataStatus ? (
+              <p role="status" className="mt-2 font-body text-sm font-bold text-ink">
+                {showDataStatus}
+              </p>
+            ) : null}
+
+            <div className="mt-4 grid grid-cols-2 gap-2.5">
               <button
                 type="button"
                 onClick={exportJson}
-                className={`${action} bg-blue text-white hover:bg-blue/90 active:bg-blue/80`}
+                className={`${action} bg-blue text-sm text-white hover:bg-blue/90 active:bg-blue/80`}
               >
                 Export JSON
               </button>
               <button
                 type="button"
                 onClick={() => fileInput.current?.click()}
-                className={`${action} border border-line text-ink hover:bg-line/60 active:bg-line`}
+                className={`${secondary} text-sm`}
               >
                 Import JSON
               </button>
             </div>
-          </div>
-          <p className="font-body text-sm text-ink/80">
-            Export saves the title, teams and scores as a file. Import replaces everything. The file must use
-            the scoreboard format.
-          </p>
-          {showDataStatus ? (
-            <p role="status" className="font-body text-sm font-bold text-ink">
-              {showDataStatus}
+
+            <div className="mt-4 grid grid-cols-2 gap-2.5 border-t border-line pt-4">
+              <button
+                type="button"
+                onClick={() => {
+                  if (window.confirm('Reset all scores to 0?')) resetScores()
+                }}
+                className={`${secondary} text-sm`}
+              >
+                Reset scores
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (window.confirm('Remove all teams?')) clearAll()
+                }}
+                className={`${action} bg-coral text-sm text-ink hover:bg-coral/85 active:bg-coral/75`}
+              >
+                Clear all teams
+              </button>
+            </div>
+
+            <input
+              ref={fileInput}
+              type="file"
+              accept="application/json,.json"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0]
+                e.target.value = ''
+                void importFile(file)
+              }}
+            />
+          </section>
+
+          <div className="-mt-1.5 flex flex-wrap items-center justify-between gap-2">
+            <p className="font-body text-sm text-muted">
+              Shortcuts: <span className="font-bold text-ink">Ctrl + Z</span> undo ·{' '}
+              <span className="font-bold text-ink">Alt + N</span> add team
             </p>
-          ) : null}
-          <input
-            ref={fileInput}
-            type="file"
-            accept="application/json,.json"
-            className="hidden"
-            onChange={(e) => {
-              const file = e.target.files?.[0]
-              e.target.value = ''
-              void importFile(file)
-            }}
-          />
+            <a
+              className={`rounded font-body font-bold text-blue underline-offset-2 hover:underline ${focusRing}`}
+              href="#/"
+            >
+              Back
+            </a>
+          </div>
+        </div>
+
+        <section aria-label="Teams">
+          {teams.length === 0 ? (
+            <p className="grid min-h-40 place-items-center rounded-2xl border-2 border-dashed border-line bg-bg p-8 text-center font-body text-muted">
+              No teams yet. Add the first team on the left.
+            </p>
+          ) : (
+            <ul className="grid gap-7 sm:grid-cols-2">
+              {teams.map((team, index) => (
+                <TeamRow
+                  key={team.id}
+                  id={team.id}
+                  index={index}
+                  name={team.name}
+                  score={team.score}
+                  isLeader={top !== null && team.score === top}
+                />
+              ))}
+            </ul>
+          )}
         </section>
-
-        {teams.length > 0 ? (
-          <footer className="flex flex-wrap gap-3 border-t border-line pt-4">
-            <button
-              type="button"
-              disabled={!canUndo}
-              aria-keyshortcuts="Control+Z Meta+Z"
-              onClick={undoLastScore}
-              className={`${action} border border-line text-ink hover:bg-line/60 active:bg-line disabled:cursor-not-allowed disabled:opacity-50`}
-            >
-              Undo last score change
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (window.confirm('Reset all scores to 0?')) resetScores()
-              }}
-              className={`${action} border border-line text-ink hover:bg-line/60 active:bg-line`}
-            >
-              Reset scores
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (window.confirm('Remove all teams?')) clearAll()
-              }}
-              className={`${action} bg-coral text-ink hover:bg-coral/80 active:bg-coral/70`}
-            >
-              Clear all teams
-            </button>
-          </footer>
-        ) : null}
-
-        <p className="mt-auto pt-6 font-body text-sm">
-          <span className="font-bold">Shortcuts: </span>
-          <kbd className="rounded border border-line bg-line/60 px-1 font-mono text-xs font-bold">Ctrl</kbd>+<kbd className="rounded border border-line bg-line/60 px-1 font-mono text-xs font-bold">Z</kbd> undo, <kbd className="rounded border border-line bg-line/60 px-1 font-mono text-xs font-bold">Alt</kbd>+<kbd className="rounded border border-line bg-line/60 px-1 font-mono text-xs font-bold">N</kbd> add-team field.
-        </p>
-        <a
-          className="rounded font-bold text-blue underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
-          href="#/"
-        >
-          Back
-        </a>
       </main>
     </div>
   )

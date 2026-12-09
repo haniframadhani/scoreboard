@@ -8,8 +8,12 @@ A cheerful TV game show: bright, friendly, energetic, but clean. The white backg
 |---|---|---|
 | `--orange` | `#f47920` | Primary A |
 | `--orange-deep` | `#b8560f` | Primary A as text (4.80:1 on white) |
+| `--orange-tint` | `#ffede5` | Leader card wash |
 | `--blue` | `#1268b3` | Primary B |
-| `--bg` | `#ffffff` | Page background |
+| `--blue-tint` | `#eaf1ff` | Team-count pill, score chip |
+| `--bg` | `#ffffff` | Page and card background |
+| `--surface` | `#f6f8fa` | Operator page and field background |
+| `--muted` | `#475569` | Secondary copy, icons |
 | `--ink` | `#1b2430` | Body text |
 | `--line` | `#e6e9ee` | Borders |
 | `--yellow` | `#ffcc00` | Accent |
@@ -31,12 +35,12 @@ Implementation note: styling is Tailwind CSS (see [`PLANNING.md`](PLANNING.md));
 ## Typography
 - Display (title, scores, ranks): a rounded, bold display face such as Baloo 2.
 - Body (names, controls): a friendly sans such as Nunito.
-- Audience page scale: title about 4.5rem max, names about 2.5rem, scores very large (about 8rem or more on a projector), larger than names. Use `clamp()` and viewport units so it scales from laptop to projector.
+- Audience page scale: title `clamp(2rem, 5.4vmin, 6rem)`, names `clamp(1.5rem, 3.9vmin, 4.5rem)`, scores `clamp(2.75rem, 12.5vmin, 14rem)` for four teams up to `clamp(5rem, 30vmin, 20rem)` for one. Scores stay much larger than names. Use `clamp()` and viewport units so it scales from laptop to projector.
 
 ## Audience page layout
 Grid of big score cards (max 4), not a list. Fixed positions in creation order; the leader is marked, not moved.
 ```
-[ confetti strip: accent colors across the top ]
+[ confetti strip: 8 accent bars across the top, rounded ]
                  SHOW TITLE (blue, centered)
 
  4 teams (2x2)                     3 teams
@@ -51,27 +55,32 @@ Grid of big score cards (max 4), not a list. Fixed positions in creation order; 
  |      80     | |      60     |
  +-------------+ +-------------+
 ```
-- Each card: rank badge (colored circle) top-left, team name centered, huge score centered below.
-- Each card keeps its own accent color (badge and a thick top edge), based on creation order.
-- Leader card: orange border, light orange tint, crown or star next to the rank, larger score in orange. Other cards: blue score, thin neutral border. The leader must stay clearly different from the rest.
-- Cards stretch to fill the screen height under the title; the grid never scrolls.
+- Each card: a thick accent top edge, rank badge (colored circle) top-left, team name centered, huge score centered below.
+- Each card keeps its own accent color (top edge and badge), based on creation order: yellow, pink, purple, cyan.
+- Leader card: orange border, light orange tint, a yellow "1st · LEADER" pill with a trophy in place of the rank badge, score in `--orange-deep`. Other cards: blue score, thin neutral border. The leader must stay clearly different from the rest.
+- Cards stretch to fill the screen height under the title; the grid never scrolls. Spacing and type scale use `vmin`, so 16:9, 16:10 and 4:3 all fit.
 - Optional rank sorting (host toggle) slides cards to their new slots, keeping their own accent color. No controls of any kind.
 
 ## Operator page layout
 ```
 [ top bar: orange | blue split ]
-Operator                         [Open audience page]
-Show title  [______________]
-[ Team or person name ____ ] [Add team]
-
-| Team Name         120 |
-| [-10][-5][-1][+1][+5][+10] [custom] [Add][Subtract] [Remove] |
-
-[Reset scores] [Clear all teams]
+Operator  [4 / 4 teams active]          [Undo last change] [Open audience page]
++--------------------------+  +----------------------+ +----------------------+
+| Show title [__________]  |  | (1) Name      120    | | (2) Name       95   |
+| [ ] Sort by rank         |  | [-10][-5][-1][+1]... | | [-10][-5][-1][+1]... |
++--------------------------+  | [amount] [Add][Sub]  | | [amount] [Add][Sub]  |
++--------------------------+  +----------------------+ +----------------------+
+| Add team [______] [Add]  |
++--------------------------+  +----------------------+ +----------------------+
+| Show data: Export/Import |  | (3) Name       80    | | (4) Name       60   |
+| Reset scores / Clear all |  | ...                  | | ...                  |
++--------------------------+  +----------------------+ +----------------------+
 ```
+- Left sidebar (384px on desktop): show title and sort toggle, add-team form, then show data (export, import, reset, clear).
+- Team cards fill the rest in a two-column grid: rank circle in the team color, name input, score chip, a six-button preset row, and a custom amount with Add and Subtract.
 - One card per team, left edge alternating orange and blue.
 - Plus buttons green, minus buttons coral, Remove and footer actions neutral.
-- Buttons large enough for quick tapping (at least 40px high).
+- Buttons large enough for quick tapping (at least 44px high).
 
 ## Stage display (projector, big monitor or screen share)
 - Viewed from far away, often washed out by room light: use strong contrast, bold weights, and saturated colors. Avoid pale tints and light grey text on the audience page; the leader tint must still be visible on a projector.
@@ -85,6 +94,8 @@ Show title  [______________]
 - Score down: the card shakes briefly (about 0.5s).
 - Leader change: a short confetti burst (about 1.2s) and a soft chime. The burst is skipped under `prefers-reduced-motion`; the chime is not motion and stays.
 - Rank sorting: cards slide to their new slots (about 0.5s), skipped under `prefers-reduced-motion`.
+- The leader's trophy loops gently for as long as that card is leading. AnimateIcons plays a one-shot 0.8s animation, so the page re-triggers it every 0.8s; it stays still under `prefers-reduced-motion`.
+- Operator icons animate on hover only (undo, open audience, remove); nothing moves when the pointer is elsewhere.
 - No other autonomous motion. Disable all of it under `prefers-reduced-motion`.
 
 ## Accessibility floor
